@@ -215,7 +215,7 @@ pre {
   padding: 60px 20px; color: #94a3b8; font-size: 15px;
 }
 
-/* Page switch: Commands / Waits / Selectors / Async / Mocks / API Tests. Same pill look as .filter-btn. */
+/* Page switch: Commands / Waits / Selectors / Async / Mocks / API Tests / Fixtures. Same pill look as .filter-btn. */
 .page-switch { display: flex; justify-content: center; gap: 8px; padding: 14px 16px 0; }
 .page-tab {
   display: inline-flex; align-items: center; gap: 6px;
@@ -238,6 +238,7 @@ pre {
 .icon-async    { --accent: #f996a9; }
 .icon-mocking  { --accent: #fbbf24; }
 .icon-api      { --accent: #feb671; }
+.icon-fixtures { --accent: #f0777a; }
 
 /* Tab click: the icon plays once on the page it opens (js/page-tabs.js).
    Motion only when the user has not asked for less of it. */
@@ -264,6 +265,8 @@ pre {
   .icon-api.play .node { animation: node-pop 0.9s cubic-bezier(.3,1.6,.5,1); }
   .icon-api.play .brace-l { animation: brace-open-l 0.9s ease-in-out; }
   .icon-api.play .brace-r { animation: brace-open-r 0.9s ease-in-out; }
+  /* Fixtures: the plug drops into place, overshoots a touch and settles, like being plugged in */
+  .icon-fixtures.play .plug { animation: plug-in 0.9s cubic-bezier(.3,1.5,.5,1); }
 }
 @keyframes tile-pop { from { transform: scale(0); opacity: 0; } }
 @keyframes spin-back { from { transform: rotate(-360deg); } }
@@ -274,6 +277,7 @@ pre {
 @keyframes node-pop { 0%, 30% { transform: scale(0); } }
 @keyframes brace-open-l { 40% { transform: translateX(-1.5px); } }
 @keyframes brace-open-r { 40% { transform: translateX(1.5px); } }
+@keyframes plug-in { from { transform: translateY(-5px); opacity: 0; } }
 .page-tab[aria-current="page"] {
   background: rgba(255,255,255,0.18); color: #fff;
   outline: 2px solid rgba(255,255,255,0.25);
@@ -360,14 +364,30 @@ pre {
   .guide tr.flag { box-shadow: inset 3px 0 0 #fb923c; }
 }
 /* Phones: the tabs wrap into at most two centred rows of equal-width pills, ceil(n / 2) on the
-   first row (2 + 2 for four tabs, 3 + 2 for five, 3 + 3 for six). --cols is 2 by default, 3 from
-   a fifth tab. */
+   first row (2 + 2 for four tabs, 3 + 2 for five, 3 + 3 for six, 4 + 3 for seven). --cols is 2 by
+   default, 3 from a fifth tab and 4 from a seventh, where each pill stacks its icon over a
+   13px label: at the filter pills' 15px, "Commands" is wider than a quarter of a 360px phone. Seven tabs need about 860px for one row, so
+   they switch to the two-row layout below 900px, with room for wider system fonts. */
 @media (max-width: 600px) {
   .page-switch { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; --cols: 2; }
   .page-switch:has(> .page-tab:nth-child(5)) { --cols: 3; }
   .page-tab {
     flex: 0 0 calc((100% - (var(--cols) - 1) * 6px) / var(--cols));
     min-width: 0; justify-content: center; padding: 6px 4px; gap: 4px;
+  }
+}
+@media (max-width: 900px) {
+  .page-switch:has(> .page-tab:nth-child(7)) {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; --cols: 4;
+  }
+  .page-switch:has(> .page-tab:nth-child(7)) > .page-tab {
+    flex: 0 0 calc((100% - (var(--cols) - 1) * 6px) / var(--cols));
+    min-width: 0; justify-content: center;
+  }
+}
+@media (max-width: 600px) {
+  .page-switch:has(> .page-tab:nth-child(7)) > .page-tab {
+    flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 13px;
   }
 }
 .guide pre {
@@ -467,6 +487,49 @@ pre {
 .guide .mm-sub { color: #e2e8f0; text-decoration: none; border-bottom: 1px solid #475569; }
 .guide .mm-sub:hover { border-color: #e2e8f0; }
 .guide .mm-caption { margin-bottom: 18px; }
+
+/* Optional line icons (js/mind-map.js ICONS): a branch icon in its group colour, dark on the
+   gold heart, and a larger icon above the root title */
+.guide .mm-icon, .guide .mm-root-icon {
+  flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.guide .mm-icon .dot, .guide .mm-root-icon .dot { fill: currentColor; stroke: none; }
+.guide .mm-icon { width: 17px; height: 17px; align-self: center; color: var(--fam); }
+.guide .mm-heart .mm-icon { color: #0f172a; }
+.guide .mm-root-icon { display: block; width: 34px; height: 34px; margin: 0 auto 6px; color: #0f172a; }
+
+/* Fixture lifecycle ribbon (fixtures.html, js/fixtures.js): ten numbered steps in run order,
+   each coloured by who owns it. Worker blue and test green reuse the map's group colours, hooks
+   are slate, and the test body is gold like the map's heart. */
+.guide .fx-flow-title {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin: 6px 0 10px;
+  font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8;
+}
+.guide .fx-legend { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; text-transform: none; letter-spacing: 0; font-weight: 600; }
+.guide .fx-legend span::before {
+  content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+  background: var(--fx); margin-right: 5px; vertical-align: 0;
+}
+.guide .fx-flow {
+  list-style: none; margin: 0 0 18px; padding: 0;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px;
+}
+.guide .fx-worker { --fx: #76bafe; }
+.guide .fx-test   { --fx: #3ec87d; }
+.guide .fx-hook   { --fx: #94a3b8; }
+.guide .fx-body   { --fx: #fbbf24; }
+.guide .fx-step {
+  position: relative; display: grid; gap: 3px; align-content: start; min-width: 0;
+  padding: 10px 12px; border-radius: 10px; background: #1e293b; border: 1px solid #334155;
+  box-shadow: inset 0 3px 0 var(--fx); font-size: 12.5px; line-height: 1.45; color: #94a3b8;
+}
+.guide .fx-n { position: absolute; top: 9px; right: 10px; font: 500 12px ui-monospace, Menlo, Consolas, monospace; color: var(--fx); }
+.guide .fx-scope { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--fx); }
+.guide .fx-title { color: #e2e8f0; font-size: 14px; }
+.guide .fx-step code.inl { font-size: 11.5px; padding: 0 5px; }
+.guide .fx-step.fx-body { background: #fbbf24; border-color: #fbbf24; box-shadow: none; color: #0f172a; }
+.guide .fx-step.fx-body .fx-n, .guide .fx-step.fx-body .fx-scope, .guide .fx-step.fx-body .fx-title { color: #0f172a; }
+@media (max-width: 900px) { .guide .fx-flow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Breadcrumb above each section heading: where it sits on the map, and the way back */
 .guide .mm-crumb {

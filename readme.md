@@ -18,12 +18,13 @@ An interactive browser-based reference for Playwright users who want to quickly 
 - Search across name, description, tip, and code
 - Copy-to-clipboard on every snippet
 - Direct links to official Playwright docs
-- Five guide pages, reached from the **Commands / Waits / Selectors / Async / Mocks / API Tests** tabs at the top of every page:
+- Six guide pages, reached from the **Commands / Waits / Selectors / Async / Mocks / API Tests / Fixtures** tabs at the top of every page:
   - **Waits** (the waiting guide): auto-waiting, explicit waits, timeouts and pitfalls
   - **Selectors** (the locator guide): the locator priority ladder, precise role locators, scoping and filtering, lists and tables, frames and shadow DOM, strict mode, and fragile vs robust locators
   - **Async** (the async guide): mastering async TypeScript in Playwright tests: forgotten awaits, loops, parallel work, tests with two or more browsers that talk to each other, events, fixtures and lint rules
   - **Mocks** (the network mocking guide): how much to fake, the four route outcomes, URL matching, handler order, HAR record and replay, WebSockets and offline, asserting on traffic and the mistakes that make mocked tests lie
   - **API Tests** (the API testing mind map): a clickable mind map of a fixture-driven API test framework in TypeScript: framework structure, fixtures, config, authentication, GET / POST / PUT / PATCH / DELETE, assertions, other request options, API + UI hybrid tests, the runner and reports, sixteen junior mistakes with fixes, a summary and pro tips
+  - **Fixtures** (the fixtures mind map): a clickable, icon-led mind map of Playwright fixtures in TypeScript, with a lifecycle ribbon showing the exact run order: built-in fixtures, TestInfo and WorkerInfo, `test.extend()` with page objects, setup and teardown, test vs worker scope, auto fixtures, option fixtures, overriding built-ins, `mergeTests()`, report titles and timeouts, daily recipes (sign in once per worker, API data factories with cleanup, axe scans, console error guards), thirteen common mistakes with fixes, a summary and pro tips
 
   All have copyable examples and links back to the matching commands.
 
@@ -54,6 +55,7 @@ playwright-commands-cheat-sheet/
 │   ├── async.js        # Async guide content
 │   ├── mocking.js      # Mocking guide content
 │   ├── api-testing.js  # API testing mind map content (SECTIONS + MIND_MAP)
+│   ├── fixtures.js     # Fixtures mind map content (SECTIONS + MIND_MAP + FLOW)
 │   ├── mind-map.js     # Mind map renderer (branches, links, breadcrumbs)
 │   ├── page-tabs.js    # Page tab icon animation on click
 │   └── data/
@@ -85,6 +87,7 @@ playwright-commands-cheat-sheet/
 ├── async.html
 ├── mocking.html
 ├── api-testing.html
+├── fixtures.html
 ├── playwright.config.js
 ├── style.css
 ├── package.json

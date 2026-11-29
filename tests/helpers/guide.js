@@ -2,7 +2,8 @@
 
 export const MOCK_DATE = '2025-12-25';
 
-// Every page that carries the Commands / Waits / Selectors / Async / Mocks / API Tests page switch,
+// Every page that carries the Commands / Waits / Selectors / Async / Mocks / API Tests / Fixtures
+// page switch,
 // in tab order.
 // accent is the computed stroke colour of the tab icon's .accent part. sections names a
 // guide's SECTIONS window global (the dashboard has none).
@@ -42,6 +43,13 @@ export const PAGES = [
     icon: 'api',
     accent: 'rgb(254, 182, 113)',
     sections: 'apiSections',
+  },
+  {
+    path: '/fixtures.html',
+    tab: 'Fixtures',
+    icon: 'fixtures',
+    accent: 'rgb(240, 119, 122)',
+    sections: 'fixtureSections',
   },
 ];
 

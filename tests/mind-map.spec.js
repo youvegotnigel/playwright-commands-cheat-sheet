@@ -350,3 +350,127 @@ test.describe('renderMindMap(): narrow layout', () => {
     expect(spines).toEqual(['rgb(118, 186, 254)', 'rgb(62, 200, 125)']);
   });
 });
+
+/* ── ICONS ─────────────────────────────────────────────────────── */
+test.describe('renderMindMap(): icons', () => {
+  // The fixture map with icons: a known one on each branch of group 1 and on the root, an
+  // unknown name on gamma, and an inherited Object key that must not count as an icon
+  const withIcons = () => {
+    const map = structuredClone(MAP);
+    map.icon = 'plug';
+    map.groups[0].branches[0].icon = 'box';
+    map.groups[0].branches[1].icon = 'bolt';
+    map.groups[1].branches[0].icon = 'no-such-icon';
+    return map;
+  };
+  // An icon's markup as the browser serialises it, for comparing with innerHTML
+  const iconMarkup = (page, name) =>
+    page.evaluate(async (n) => {
+      const { ICONS } = await import('/js/mind-map.js');
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.innerHTML = ICONS[n];
+      return svg.innerHTML;
+    }, name);
+
+  test('a branch icon is a decorative SVG drawn before the number', async ({ page }) => {
+    await render(page, withIcons());
+    const node = page.locator('.mm-node[href="#alpha"]');
+    const svg = node.locator('svg.mm-icon');
+    await expect(svg).toHaveAttribute('aria-hidden', 'true');
+    await expect(svg).toHaveAttribute('focusable', 'false');
+    await expect(svg).toHaveAttribute('viewBox', '0 0 20 20');
+    expect(await svg.evaluate((el) => el.innerHTML)).toBe(await iconMarkup(page, 'box'));
+    const order = await node.evaluate((a) => [...a.children].map((el) => el.getAttribute('class')));
+    expect(order).toEqual(['mm-icon', 'mm-num']);
+    // The icon adds no text, so the node still reads number then label
+    await expect(node).toHaveText('02Alpha <b>');
+    await expect(node).toHaveAccessibleName('02 Alpha <b>');
+  });
+
+  test('a missing or unknown icon name draws nothing, and throws nothing', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const map = withIcons();
+    map.groups[1].branches.push({ id: 'wrap', label: 'Proto', icon: 'toString', leaves: [] });
+    await render(page, map);
+    await expect(page.locator('.mm-node[href="#gamma"] svg')).toHaveCount(0);
+    await expect(page.locator('.mm-node[href="#wrap"] svg')).toHaveCount(0);
+    await expect(page.locator('.mm-icon')).toHaveCount(2);
+    expect(errors).toEqual([]);
+  });
+
+  test('maps without icons render exactly as before', async ({ page }) => {
+    await render(page);
+    await expect(page.locator('#mindmap svg')).toHaveCount(1); // only the links layer
+    await expect(page.locator('.mm-root > :first-child')).toHaveClass('mm-root-title');
+  });
+
+  test('the root icon sits above the title, hidden from assistive tech', async ({ page }) => {
+    await render(page, withIcons());
+    const svg = page.locator('.mm-root > svg.mm-root-icon');
+    await expect(svg).toHaveAttribute('aria-hidden', 'true');
+    expect(await svg.evaluate((el) => el.innerHTML)).toBe(await iconMarkup(page, 'plug'));
+    const [icon, title] = await page
+      .locator('.mm-root-icon, .mm-root-title')
+      .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON()));
+    expect(icon.bottom).toBeLessThanOrEqual(title.top);
+  });
+
+  test('icons take the group colour, and the dark text colour on the gold heart', async ({
+    page,
+  }) => {
+    await render(page, withIcons());
+    const stroke = (sel) =>
+      page.locator(sel).evaluate((el) => [getComputedStyle(el).stroke, getComputedStyle(el).fill]);
+    expect(await stroke('.mm-node[href="#alpha"] .mm-icon')).toEqual([
+      'rgb(118, 186, 254)',
+      'none',
+    ]);
+    expect(await stroke('.mm-heart .mm-icon')).toEqual(['rgb(15, 23, 42)', 'none']);
+    expect(await stroke('.mm-root-icon')).toEqual(['rgb(15, 23, 42)', 'none']);
+  });
+
+  test('icons are vertically centred in their node at every width', async ({ page }) => {
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await render(page, withIcons());
+      const off = await page.locator('.mm-icon').evaluateAll((svgs) =>
+        svgs.map((svg) => {
+          const a = svg.getBoundingClientRect();
+          const b = svg.closest('.mm-node').getBoundingClientRect();
+          return Math.abs(a.top + a.height / 2 - (b.top + b.height / 2));
+        })
+      );
+      for (const d of off) expect(d, `${width}px`).toBeLessThanOrEqual(1);
+      await page.reload();
+    }
+  });
+
+  test('the icon set: unique line drawings that stay inside the 20 x 20 grid', async ({ page }) => {
+    const report = await page.evaluate(async () => {
+      const { ICONS } = await import('/js/mind-map.js');
+      const ns = 'http://www.w3.org/2000/svg';
+      const host = document.createElementNS(ns, 'svg');
+      host.setAttribute('viewBox', '0 0 20 20');
+      host.setAttribute('width', '20');
+      host.setAttribute('height', '20');
+      document.body.append(host);
+      return Object.entries(ICONS).map(([name, markup]) => {
+        host.innerHTML = markup;
+        const tags = [...host.children].map((el) => el.tagName);
+        const box = host.getBBox();
+        return {
+          name,
+          markup,
+          tags: [...new Set(tags)].every((t) => ['path', 'circle', 'rect'].includes(t)),
+          inside: box.x >= 0 && box.y >= 0 && box.x + box.width <= 20 && box.y + box.height <= 20,
+          drawn: box.width > 4 && box.height > 4,
+        };
+      });
+    });
+    expect(report.length).toBeGreaterThanOrEqual(14);
+    expect(new Set(report.map((r) => r.markup)).size).toBe(report.length);
+    for (const r of report)
+      expect([r.name, r.tags, r.inside, r.drawn]).toEqual([r.name, true, true, true]);
+  });
+});
