@@ -728,8 +728,10 @@ test.describe('Reorganized categories', () => {
   // Still an exhaustive list, so unrelated entries cannot drift back into this
   // category. apiResponse.timing() was added deliberately for Playwright v1.62
   // (it reads the response returned by these same request.* calls), and the
-  // request cookie jar for v1.64 (it feeds those same calls).
-  test('the API category holds the request.* commands plus timing and cookies', async ({
+  // request cookie jar for v1.64 (it feeds those same calls). The coverage audit added
+  // request.head(), the response readers before timing, and dispose() last, since it ends
+  // the context the others use.
+  test('the API category holds the request.* commands plus responses, cookies and dispose', async ({
     page,
   }) => {
     const names = await namesIn(page, 'API');
@@ -739,8 +741,12 @@ test.describe('Reorganized categories', () => {
       'request.put()',
       'request.patch()',
       'request.delete()',
+      'request.head()',
+      'apiResponse.ok() / status()',
+      'apiResponse.headersArray()',
       'apiResponse.timing()',
       'request.addCookies() / cookies()',
+      'apiRequestContext.dispose()',
     ]);
   });
 
@@ -979,4 +985,339 @@ test.describe('Chromium launchOptions entries', () => {
       for (const option of options) expect(code).toContain(option);
     });
   }
+});
+
+/* ── COVERAGE GAPS (1.65.1 API audit) ──────────────────────────── */
+// Tiles added after diffing the dashboard against the installed 1.65.1 types: everyday APIs that
+// had no tile, plus the newer v1.59 and v1.60 APIs. Versions come from the `* since:` tags in the
+// v1.65.1 docs source.
+test.describe('Coverage gap entries', () => {
+  const itemIn = (page, cat, name) =>
+    page.evaluate(
+      ([c, n]) => categories.find((x) => x.cat === c)?.items.find((i) => i.name === n) ?? null,
+      [cat, name]
+    );
+  const neighbours = (page, cat, name) =>
+    page.evaluate(
+      ([c, n]) => {
+        const items = categories.find((x) => x.cat === c).items.map((i) => i.name);
+        const at = items.indexOf(n);
+        return items[at - 1];
+      },
+      [cat, name]
+    );
+
+  // [category, name, level, docs, the tile it follows, version tag or null for older APIs]
+  const ADDED = [
+    [
+      'Network & Mocking',
+      'route.fallback()',
+      'advanced',
+      'class-route#route-fallback',
+      'route.continue()',
+      null,
+    ],
+    [
+      'Network & Mocking',
+      'tracing.startHar()',
+      'advanced',
+      'class-tracing#tracing-start-har',
+      'routeFromHAR()',
+      'v1.60',
+    ],
+    [
+      'Assertions',
+      'expect.extend()',
+      'advanced',
+      'test-assertions#add-custom-matchers-using-expectextend',
+      'expect.configure()',
+      null,
+    ],
+    [
+      'Assertions',
+      'mergeExpects()',
+      'advanced',
+      'test-assertions#combine-custom-matchers-from-multiple-modules',
+      'expect.extend()',
+      null,
+    ],
+    [
+      'Setup',
+      'test.setTimeout()',
+      'intermediate',
+      'class-test#test-set-timeout',
+      'test.slow()',
+      null,
+    ],
+    [
+      'Setup',
+      'testInfo.attach()',
+      'intermediate',
+      'class-testinfo#test-info-attach',
+      'test.info()',
+      null,
+    ],
+    [
+      'Config',
+      'actionTimeout / navigationTimeout',
+      'intermediate',
+      'class-testoptions#test-options-action-timeout',
+      'timeout',
+      null,
+    ],
+    [
+      'Config',
+      'extraHTTPHeaders',
+      'intermediate',
+      'class-testoptions#test-options-extra-http-headers',
+      'use (browser options)',
+      null,
+    ],
+    [
+      'Config',
+      'snapshotPathTemplate',
+      'advanced',
+      'class-testconfig#test-config-snapshot-path-template',
+      'screenshot / video',
+      null,
+    ],
+    [
+      'Action',
+      'locator.setChecked()',
+      'intermediate',
+      'class-locator#locator-set-checked',
+      'uncheck()',
+      null,
+    ],
+    [
+      'Action',
+      'locator.drop()',
+      'intermediate',
+      'class-locator#locator-drop',
+      'setInputFiles()',
+      'v1.60',
+    ],
+    [
+      'Query',
+      'locator.normalize()',
+      'advanced',
+      'class-locator#locator-normalize',
+      'describe()',
+      'v1.59',
+    ],
+    [
+      'Patterns',
+      'context.setStorageState()',
+      'advanced',
+      'class-browsercontext#browser-context-set-storage-state',
+      'storageState auth',
+      'v1.59',
+    ],
+    [
+      'API',
+      'request.head()',
+      'intermediate',
+      'class-apirequestcontext#api-request-context-head',
+      'request.delete()',
+      null,
+    ],
+    [
+      'API',
+      'apiResponse.ok() / status()',
+      'beginner',
+      'class-apiresponse#api-response-ok',
+      'request.head()',
+      null,
+    ],
+    [
+      'API',
+      'apiResponse.headersArray()',
+      'intermediate',
+      'class-apiresponse#api-response-headers-array',
+      'apiResponse.ok() / status()',
+      null,
+    ],
+    [
+      'API',
+      'apiRequestContext.dispose()',
+      'intermediate',
+      'class-apirequestcontext#api-request-context-dispose',
+      'request.addCookies() / cookies()',
+      null,
+    ],
+  ];
+
+  for (const [cat, name, level, docs, after, version] of ADDED) {
+    test(`"${name}" exists in ${cat} at ${level}, after "${after}", with its docs anchor`, async ({
+      page,
+    }) => {
+      const entry = await itemIn(page, cat, name);
+      expect(entry).not.toBeNull();
+      expect(entry.level).toBe(level);
+      const path = docs.startsWith('class-') ? `api/${docs}` : docs;
+      expect(entry.docs).toBe(`https://playwright.dev/docs/${path}`);
+      expect(await neighbours(page, cat, name)).toBe(after);
+      // Newer APIs say when they arrived; older ones must not claim a recent version
+      if (version) expect(entry.desc).toContain(`Added in Playwright ${version}.`);
+      else expect(`${entry.desc} ${entry.tip}`).not.toMatch(/Added in Playwright/);
+    });
+  }
+
+  // The new async APIs are always awaited (or returned from a route handler), never left floating
+  test('every call of the new async APIs in these tiles is awaited or returned', async ({
+    page,
+  }) => {
+    const ASYNC =
+      /\.(fallback|setChecked|drop|normalize|setStorageState|startHar|stopHar|head|dispose|attach)\(/;
+    const floating = [];
+    for (const [cat, name] of ADDED) {
+      const lines = (await itemIn(page, cat, name)).code.split('\n');
+      lines.forEach((line, i) => {
+        if (!ASYNC.test(line) || /^\s*\/\//.test(line)) return;
+        const context = `${lines[i - 1] ?? ''}\n${line}`;
+        if (!/\bawait\b|\breturn\b|=>\s*$|=>\s*\S/.test(context))
+          floating.push(`${name}: ${line.trim()}`);
+      });
+    }
+    expect(floating).toEqual([]);
+  });
+
+  test('none of the new tiles teaches a deprecated or discouraged API', async ({ page }) => {
+    const BANNED =
+      /waitForNavigation\(|elementHandle\(|page\.(isHidden|isVisible|setChecked|dragAndDrop)\(|waitForTimeout\(|tracing\.group\(/;
+    for (const [cat, name] of ADDED) {
+      const { code } = await itemIn(page, cat, name);
+      expect(code, name).not.toMatch(BANNED);
+    }
+  });
+
+  test('route.fallback() hands on to earlier handlers, and can change the request', async ({
+    page,
+  }) => {
+    const { code, tip } = await itemIn(page, 'Network & Mocking', 'route.fallback()');
+    expect(code).toContain('await route.fallback();');
+    expect(code).toContain('route.fallback({ headers:');
+    expect(tip).toContain('continue() sends the request straight to the network');
+  });
+
+  test('tracing.startHar() records a minimal, filtered HAR, stops it and replays it', async ({
+    page,
+  }) => {
+    const { code } = await itemIn(page, 'Network & Mocking', 'tracing.startHar()');
+    expect(code).toContain("mode: 'minimal'");
+    expect(code).toContain("urlFilter: '**/api/**'");
+    expect(code).toContain('await context.tracing.stopHar();');
+    expect(code).toContain('routeFromHAR(');
+  });
+
+  test('expect.extend() returns pass and a lazy message that respects .not', async ({ page }) => {
+    const { code } = await itemIn(page, 'Assertions', 'expect.extend()');
+    expect(code).toContain('baseExpect.extend({');
+    expect(code).toContain('this.isNot');
+    expect(code).toContain('message: () =>');
+    expect(code).toContain("await expect(res).toHaveJsonField('dob');");
+  });
+
+  test('mergeExpects() is exported beside mergeTests() for a single import', async ({ page }) => {
+    const { code } = await itemIn(page, 'Assertions', 'mergeExpects()');
+    expect(code).toContain('mergeExpects(apiExpect, a11yExpect)');
+    expect(code).toContain('mergeTests(');
+    expect(code).toContain("import { test, expect } from '../fixtures';");
+  });
+
+  test('test.setTimeout() shows a per-test value and extending from a hook', async ({ page }) => {
+    const { code, desc } = await itemIn(page, 'Setup', 'test.setTimeout()');
+    expect(code).toContain('test.setTimeout(120_000);');
+    expect(code).toContain('test.setTimeout(testInfo.timeout + 30_000);');
+    expect(desc).toContain('beforeAll hook it sets the timeout of that hook');
+  });
+
+  test('testInfo.attach() shows both an in-memory body and a file path', async ({ page }) => {
+    const { code } = await itemIn(page, 'Setup', 'testInfo.attach()');
+    expect(code).toContain("contentType: 'application/json'");
+    expect(code).toContain("{ path: shot, contentType: 'image/png' }");
+    expect(code).toContain('testInfo.outputPath(');
+  });
+
+  test('action and navigation timeouts live under use, separate from test and expect', async ({
+    page,
+  }) => {
+    const { code, desc } = await itemIn(page, 'Config', 'actionTimeout / navigationTimeout');
+    expect(code).toMatch(/use: \{\n\s+actionTimeout: 10_000,[^\n]*\n\s+navigationTimeout: 30_000/);
+    expect(code).toContain('expect: { timeout: 5_000 }');
+    expect(desc).toContain('Both default to 0');
+  });
+
+  test('extraHTTPHeaders reads the token from the environment, never a literal', async ({
+    page,
+  }) => {
+    const { code } = await itemIn(page, 'Config', 'extraHTTPHeaders');
+    expect(code).toContain('Bearer ${process.env.API_TOKEN}');
+    expect(code).toContain('context.setExtraHTTPHeaders(');
+    expect(code).not.toMatch(/Bearer [A-Za-z0-9]{8,}/);
+  });
+
+  test('snapshotPathTemplate keeps baselines per platform and shows the update modes', async ({
+    page,
+  }) => {
+    const { code } = await itemIn(page, 'Config', 'snapshotPathTemplate');
+    expect(code).toContain('{projectName}-{platform}/{arg}{ext}');
+    expect(code).toContain("updateSnapshots: 'missing'");
+    expect(code).toContain('--update-snapshots=changed');
+  });
+
+  test('locator.setChecked() is driven by data, with no check/uncheck branching', async ({
+    page,
+  }) => {
+    const { code, tip } = await itemIn(page, 'Action', 'locator.setChecked()');
+    expect(code).toContain('.setChecked(on)');
+    expect(code).not.toMatch(/\.(check|uncheck)\(\)/);
+    expect(tip).toContain('setChecked(false) on a checked radio button throws');
+  });
+
+  test('locator.drop() shows a file payload and a data payload', async ({ page }) => {
+    const { code, tip } = await itemIn(page, 'Action', 'locator.drop()');
+    expect(code).toContain("files: { name: 'referral.pdf', mimeType: 'application/pdf'");
+    expect(code).toContain("data: { 'text/plain':");
+    expect(tip).toContain('preventDefault()');
+  });
+
+  test('locator.normalize() is awaited and printed with toString()', async ({ page }) => {
+    const { code } = await itemIn(page, 'Query', 'locator.normalize()');
+    expect(code).toContain('await legacy.normalize()');
+    expect(code).toContain('better.toString()');
+    expect(code).toContain("page.getByRef('e2')");
+  });
+
+  test('context.setStorageState() switches users in one context', async ({ page }) => {
+    const { code } = await itemIn(page, 'Patterns', 'context.setStorageState()');
+    const calls = code.match(/await context\.setStorageState\('[^']+'\)/g);
+    expect(calls).toEqual([
+      "await context.setStorageState('.auth/nurse.json')",
+      "await context.setStorageState('.auth/doctor.json')",
+    ]);
+  });
+
+  test('the API tiles show HEAD, headersArray(), body(), status codes and dispose()', async ({
+    page,
+  }) => {
+    expect((await itemIn(page, 'API', 'request.head()')).code).toContain('await request.head(');
+    const ok = await itemIn(page, 'API', 'apiResponse.ok() / status()');
+    expect(ok.code).toContain("expect(res.statusText()).toBe('Created');");
+    expect(ok.code).toContain('await expect(res).toBeOK();');
+    expect(ok.tip).toContain('a text response body');
+    const arr = await itemIn(page, 'API', 'apiResponse.headersArray()');
+    expect(arr.code).toContain('.headersArray()');
+    expect(arr.code).toContain('(await pdf.body())');
+    const dispose = await itemIn(page, 'API', 'apiRequestContext.dispose()');
+    expect(dispose.code.indexOf('await use(ctx);')).toBeLessThan(
+      dispose.code.indexOf('await ctx.dispose();')
+    );
+    expect(dispose.code).toContain("{ scope: 'worker' }");
+  });
+
+  test('the fixture options tile links to the fixture timeout heading', async ({ page }) => {
+    const entry = await itemIn(page, 'Fixtures', 'Fixture options (title, box, timeout)');
+    expect(entry.docs).toBe('https://playwright.dev/docs/test-fixtures#fixture-timeout');
+  });
 });

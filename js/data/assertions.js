@@ -454,5 +454,52 @@ await slowExpect(page.getByText('Submit')).toBeVisible();
 const softExpect = expect.configure({ soft: true });
 await softExpect(page.getByText('Submit')).toBeVisible();`,
     },
+
+    {
+      name: 'expect.extend()',
+      level: 'advanced',
+      desc: 'Adds your own matchers to expect. Each matcher receives the value under test and returns pass plus a message, so domain checks read like built-in assertions.',
+      tip: 'Return message as a function and use this.isNot so .not works and failures read well. Make the matcher async for checks that need await, and then await the expect call. Combine matcher files with mergeExpects().',
+      docs: 'https://playwright.dev/docs/test-assertions#add-custom-matchers-using-expectextend',
+      code: `// matchers/api.ts
+import { expect as baseExpect, type APIResponse } from '@playwright/test';
+
+export const expect = baseExpect.extend({
+  async toHaveJsonField(response: APIResponse, field: string) {
+    const body = await response.json();
+    const pass = field in body;
+    return {
+      pass,
+      name: 'toHaveJsonField',
+      message: () =>
+        \`expected response \${this.isNot ? 'not ' : ''}to have "\${field}", got: \${Object.keys(body).join(', ')}\`,
+    };
+  },
+});
+
+// any.spec.ts
+const res = await request.get('/api/patients/42');
+await expect(res).toHaveJsonField('dob');`,
+    },
+
+    {
+      name: 'mergeExpects()',
+      level: 'advanced',
+      desc: 'Combines several expect objects, each built with expect.extend(), into one expect that has all their custom matchers.',
+      tip: 'Keep matchers in small files by domain (API, accessibility, database) and export the merged expect next to the merged test from your fixtures index, so every spec keeps a single import.',
+      docs: 'https://playwright.dev/docs/test-assertions#combine-custom-matchers-from-multiple-modules',
+      code: `// fixtures/index.ts
+import { mergeExpects, mergeTests } from '@playwright/test';
+import { expect as apiExpect } from './matchers/api';
+import { expect as a11yExpect } from './matchers/a11y';
+import { test as pagesTest } from './pages.fixtures';
+import { test as dataTest } from './data.fixtures';
+
+export const expect = mergeExpects(apiExpect, a11yExpect);
+export const test = mergeTests(pagesTest, dataTest);
+
+// any.spec.ts: one import for fixtures and matchers
+import { test, expect } from '../fixtures';`,
+    },
   ],
 };

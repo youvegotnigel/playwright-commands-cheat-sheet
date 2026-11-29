@@ -50,6 +50,26 @@ export default defineConfig({
     },
 
     {
+      name: 'actionTimeout / navigationTimeout',
+      level: 'intermediate',
+      desc: 'Per-call limits under use: actionTimeout for actions such as click() and fill(), navigationTimeout for navigations such as goto(). Both default to 0, no limit of their own, so a hung call can use up the whole test timeout.',
+      tip: 'Set them a little above your slowest healthy action so a stuck click fails fast with a clear error naming the action. A per-call timeout option still overrides them, and expect has its own timeout.',
+      docs: 'https://playwright.dev/docs/api/class-testoptions#test-options-action-timeout',
+      code: `// playwright.config.ts
+export default defineConfig({
+  timeout: 60_000, // the whole test, with its hooks and fixtures
+  expect: { timeout: 5_000 }, // each web-first assertion
+  use: {
+    actionTimeout: 10_000, // each click(), fill(), check()
+    navigationTimeout: 30_000, // each goto(), reload(), waitForURL()
+  },
+});
+
+// One slow action can still ask for more
+await page.getByRole('button', { name: 'Export' }).click({ timeout: 20_000 });`,
+    },
+
+    {
       name: 'retries',
       level: 'intermediate',
       desc: 'Sets how many times a failing test is retried before being marked as failed. Helps handle rare, intermittent flakiness.',
@@ -108,6 +128,26 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
 });`,
+    },
+
+    {
+      name: 'extraHTTPHeaders',
+      level: 'intermediate',
+      desc: 'Headers sent with every request a test makes, from the page and from the request fixture. Set them in the config, per project or per file, or change them at runtime with context.setExtraHTTPHeaders().',
+      tip: 'Good for API tokens, tenant or feature-flag headers, and tagging test traffic so your observability tools can filter it. Read secrets from environment variables, never commit them in the config. Header order is not guaranteed.',
+      docs: 'https://playwright.dev/docs/api/class-testoptions#test-options-extra-http-headers',
+      code: `// playwright.config.ts
+export default defineConfig({
+  use: {
+    extraHTTPHeaders: {
+      Authorization: \`Bearer \${process.env.API_TOKEN}\`,
+      'x-test-run': process.env.CI_RUN_ID ?? 'local',
+    },
+  },
+});
+
+// At runtime, for one context
+await context.setExtraHTTPHeaders({ 'x-feature-flags': 'new-booking' });`,
     },
 
     {
@@ -194,6 +234,23 @@ export default defineConfig({
     video: 'retain-on-failure-and-retries',
   },
 });`,
+    },
+
+    {
+      name: 'snapshotPathTemplate',
+      level: 'advanced',
+      desc: 'Sets where toHaveScreenshot() and toMatchSnapshot() store their baselines, built from tokens such as {testDir}, {testFilePath}, {projectName}, {platform} and {arg}. updateSnapshots sets when baselines are written.',
+      tip: "Keep {platform} in the path so Linux CI and macOS laptops keep separate baselines, or render every baseline in the same Docker image and drop it. updateSnapshots: 'missing' writes new baselines but never overwrites existing ones.",
+      docs: 'https://playwright.dev/docs/api/class-testconfig#test-config-snapshot-path-template',
+      code: `// playwright.config.ts
+export default defineConfig({
+  snapshotPathTemplate:
+    '{testDir}/__screenshots__/{testFilePath}/{projectName}-{platform}/{arg}{ext}',
+  updateSnapshots: 'missing', // write new baselines, never overwrite existing ones
+});
+
+// Accept intentional UI changes, updating only the baselines that differ:
+// npx playwright test --update-snapshots=changed`,
     },
 
     {

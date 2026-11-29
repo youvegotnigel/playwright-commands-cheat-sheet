@@ -182,6 +182,22 @@ export default async function globalSetup() {
     },
 
     {
+      name: 'context.setStorageState()',
+      level: 'advanced',
+      desc: 'Replaces the cookies, local storage, IndexedDB and other stored state of an existing context with a saved storage state, for example to switch the signed-in user without opening a new context. Added in Playwright v1.59.',
+      tip: 'It clears everything first, virtual WebAuthn credentials included, so nothing from the previous user leaks through. Navigate or reload afterwards so the app reads the new session. For two users at the same time, use two contexts instead.',
+      docs: 'https://playwright.dev/docs/api/class-browsercontext#browser-context-set-storage-state',
+      code: `// One context, two users in turn: a nurse books, then a doctor reviews
+await context.setStorageState('.auth/nurse.json');
+await page.goto('/appointments/new');
+await page.getByRole('button', { name: 'Book' }).click();
+
+await context.setStorageState('.auth/doctor.json');
+await page.goto('/appointments');
+await expect(page.getByRole('row', { name: /Booked/ })).toBeVisible();`,
+    },
+
+    {
       name: 'New window or popup',
       level: 'intermediate',
       desc: 'Clicking a link or button can open a second window or tab. Use Promise.all to start listening before the click fires, so you never miss the popup event.',
