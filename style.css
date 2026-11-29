@@ -365,9 +365,9 @@ pre {
 }
 /* Phones: the tabs wrap into at most two centred rows of equal-width pills, ceil(n / 2) on the
    first row (2 + 2 for four tabs, 3 + 2 for five, 3 + 3 for six, 4 + 3 for seven). --cols is 2 by
-   default, 3 from a fifth tab and 4 from a seventh, where each pill stacks its icon over a
-   13px label: at the filter pills' 15px, "Commands" is wider than a quarter of a 360px phone. Seven tabs need about 860px for one row, so
-   they switch to the two-row layout below 900px, with room for wider system fonts. */
+   default and 3 from a fifth tab. Seven tabs take 4 columns (rules below) from 900px down, since
+   they need about 860px for one row. On phones each of those pills stacks its icon over a 13px
+   label: at the filter pills' 15px, "Commands" is wider than a quarter of a 360px phone. */
 @media (max-width: 600px) {
   .page-switch { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; --cols: 2; }
   .page-switch:has(> .page-tab:nth-child(5)) { --cols: 3; }
@@ -376,17 +376,20 @@ pre {
     min-width: 0; justify-content: center; padding: 6px 4px; gap: 4px;
   }
 }
+/* Seven or more tabs, counted on the tabs themselves (a quantity query) rather than with
+   .page-switch:has(> .page-tab:nth-child(7)): WebKit does not re-match that :has() when a tab
+   moves from 7th to 6th place, so removing an earlier tab left the four-column layout behind. */
 @media (max-width: 900px) {
-  .page-switch:has(> .page-tab:nth-child(7)) {
-    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; --cols: 4;
-  }
-  .page-switch:has(> .page-tab:nth-child(7)) > .page-tab {
-    flex: 0 0 calc((100% - (var(--cols) - 1) * 6px) / var(--cols));
+  .page-switch { flex-wrap: wrap; gap: 6px; }
+  .page-tab:first-child:nth-last-child(n + 7),
+  .page-tab:first-child:nth-last-child(n + 7) ~ .page-tab {
+    flex: 0 0 calc((100% - 3 * 6px) / 4);
     min-width: 0; justify-content: center;
   }
 }
 @media (max-width: 600px) {
-  .page-switch:has(> .page-tab:nth-child(7)) > .page-tab {
+  .page-tab:first-child:nth-last-child(n + 7),
+  .page-tab:first-child:nth-last-child(n + 7) ~ .page-tab {
     flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 13px;
   }
 }

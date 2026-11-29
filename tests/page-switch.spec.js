@@ -352,6 +352,22 @@ test.describe('Phone layout', () => {
       }
     });
 
+    // Removing an early tab shifts every later tab's position. WebKit did not re-match
+    // :has(> .page-tab:nth-child(7)) after such a shift, so the seven-tab layout stayed on six
+    // tabs (4 + 2). The tab count is now a quantity query on the tabs, which re-matches.
+    test(`the phone layout follows the count when an early tab goes (${width}px)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 740 });
+      for (const { path } of PAGES) {
+        await page.goto(path);
+        await page.evaluate(() =>
+          document.querySelector('.page-switch > .page-tab:not([aria-current])').remove()
+        );
+        expectTidyRows(await tabRows(page), COUNT - 1, `${path} at ${width}`);
+      }
+    });
+
     // Seven tabs fill 4 + 3; with one tab fewer the same rule gives 3 + 3
     test(`the phone layout holds with one tab fewer (${width}px)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 740 });
