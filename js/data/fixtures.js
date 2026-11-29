@@ -152,7 +152,7 @@ test('sees a new patient', async ({ dashboardPage, createPatient }) => {
       level: 'advanced',
       desc: 'The options tuple of a fixture also controls how it shows in reports and how long it may run: title renames its step, box hides it, timeout gives it its own budget.',
       tip: 'Box the plumbing (guards, loggers) so reports show test steps only, title the slow fixtures so a trace reads like a story, and give slow worker seeding its own timeout instead of raising every test timeout.',
-      docs: 'https://playwright.dev/docs/test-fixtures',
+      docs: 'https://playwright.dev/docs/test-fixtures#fixture-timeout',
       code: `export const test = base.extend<{ consoleGuard: void }, { seededWard: Ward }>({
   // Hidden from the report: an error points at the test, not the plumbing
   consoleGuard: [async ({ page }, use) => {

@@ -66,6 +66,20 @@ await page.getByLabel('Remember me').uncheck();`,
     },
 
     {
+      name: 'locator.setChecked()',
+      level: 'intermediate',
+      desc: 'Checks or unchecks a checkbox or radio to match a boolean, so data-driven steps need no branching between check() and uncheck().',
+      tip: 'It returns at once when the state is already right, otherwise clicks and then verifies the new state, throwing if it did not change. That means setChecked(false) on a checked radio button throws, because clicking a radio never unchecks it.',
+      docs: 'https://playwright.dev/docs/api/class-locator#locator-set-checked',
+      code: `// Preferences driven by test data
+const prefs = { 'Email reminders': true, 'SMS reminders': false };
+for (const [label, on] of Object.entries(prefs)) {
+  await page.getByRole('checkbox', { name: label }).setChecked(on);
+}
+await expect(page.getByRole('checkbox', { name: 'SMS reminders' })).not.toBeChecked();`,
+    },
+
+    {
       name: 'selectOption()',
       level: 'beginner',
       desc: 'Selects one or more options in a select dropdown by value, visible label text, or index.',
@@ -149,6 +163,24 @@ await page.locator('input[type=file]').setInputFiles([
   'tests/fixtures/a.png',
   'tests/fixtures/b.png'
 ]);`,
+    },
+
+    {
+      name: 'locator.drop()',
+      level: 'intermediate',
+      desc: 'Simulates dragging files or data from outside the browser and dropping them onto an element, such as an upload drop zone. Added in Playwright v1.60.',
+      tip: 'Use it when the page offers only a drop zone, with no file input for setInputFiles(). If the target dragover handler does not call preventDefault(), the drop counts as rejected and drop() throws.',
+      docs: 'https://playwright.dev/docs/api/class-locator#locator-drop',
+      code: `// Drop a file buffer onto an upload area
+await page.getByTestId('dropzone').drop({
+  files: { name: 'referral.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') },
+});
+await expect(page.getByText('referral.pdf')).toBeVisible();
+
+// Drop plain text and a link together
+await page.getByTestId('notes').drop({
+  data: { 'text/plain': 'Follow up in 2 weeks', 'text/uri-list': 'https://example.com/guide' },
+});`,
     },
 
     {

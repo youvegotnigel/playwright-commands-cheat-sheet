@@ -237,6 +237,25 @@ test('contrast ratio', async ({ page }) => {
     },
 
     {
+      name: 'test.setTimeout()',
+      level: 'intermediate',
+      desc: 'Changes the timeout of the current test. Called in a beforeEach hook it changes the timeout of every test that runs the hook; called in a beforeAll hook it sets the timeout of that hook. Zero means no timeout.',
+      tip: 'Prefer it over raising the config timeout for the whole suite. test.slow() triples the timeout instead of setting a number. testInfo.timeout holds the current value, so you can extend it rather than replace it.',
+      docs: 'https://playwright.dev/docs/api/class-test#test-set-timeout',
+      code: `test('exports a year of appointments', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto('/reports');
+  await page.getByRole('button', { name: 'Export 2025' }).click();
+});
+
+// Extend, rather than replace, for every test that runs this hook
+test.beforeEach(async ({ page }, testInfo) => {
+  test.setTimeout(testInfo.timeout + 30_000);
+  await page.goto('/reports');
+});`,
+    },
+
+    {
       name: 'test.step()',
       level: 'intermediate',
       desc: 'Groups a set of actions inside a named step. Steps appear in the HTML report and trace viewer, making long tests easier to read.',
@@ -290,6 +309,29 @@ test.afterEach(async ({ page }, testInfo) => {
       contentType: 'image/png',
     });
   }
+});`,
+    },
+
+    {
+      name: 'testInfo.attach()',
+      level: 'intermediate',
+      desc: 'Attaches an in-memory value or a file to the current test. Attachments show in the HTML report, the trace viewer and reporters such as Allure.',
+      tip: 'Pass body for data you already hold, such as a JSON payload or a screenshot buffer, and path for a file on disk. Attach inside a failure check to keep passing runs light. Helpers without a testInfo parameter can use test.info().attach().',
+      docs: 'https://playwright.dev/docs/api/class-testinfo#test-info-attach',
+      code: `test('lists the ward', async ({ page }, testInfo) => {
+  await page.goto('/patients');
+  const res = await page.request.get('/api/patients');
+
+  // In-memory value: shows inline in the report
+  await testInfo.attach('patients-response', {
+    body: JSON.stringify(await res.json(), null, 2),
+    contentType: 'application/json',
+  });
+
+  // A file on disk, written to this test's own output folder
+  const shot = testInfo.outputPath('ward.png');
+  await page.screenshot({ path: shot });
+  await testInfo.attach('ward', { path: shot, contentType: 'image/png' });
 });`,
     },
 

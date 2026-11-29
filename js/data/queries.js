@@ -245,6 +245,23 @@ await row.getByRole('button', { name: 'Delete' }).click();`,
     },
 
     {
+      name: 'locator.normalize()',
+      level: 'advanced',
+      desc: 'Returns a new locator for the same element that follows locator best practices, preferring test ids, ARIA roles and other user-facing attributes over CSS selectors. Added in Playwright v1.59.',
+      tip: 'Print it with toString() to get locator code, the same way codegen does. A quick way to migrate legacy CSS or XPath selectors: normalize each one, review the result and paste it into your page objects.',
+      docs: 'https://playwright.dev/docs/api/class-locator#locator-normalize',
+      code: `// Migrating a legacy selector
+const legacy = page.locator('#app > div.form-row:nth-child(3) button.btn-primary');
+const better = await legacy.normalize();
+console.log(better.toString());
+// e.g. getByRole('button', { name: 'Save patient' })
+
+// From a ref in an "ai" mode aria snapshot, as agents use it
+const fromRef = await page.getByRef('e2').normalize();
+console.log(fromRef.toString());`,
+    },
+
+    {
       name: 'locator.locator()',
       level: 'intermediate',
       desc: 'Chains from an existing locator to find elements inside it. Scopes the search to the descendants of the current locator, keeping selectors short and resilient.',

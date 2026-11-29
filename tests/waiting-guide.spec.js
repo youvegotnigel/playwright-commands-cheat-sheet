@@ -255,19 +255,19 @@ test.describe('Waiting guide: links to the dashboard', () => {
   });
 
   test('chips with no dashboard match are plain chips', async ({ page }) => {
-    // These four action methods have no tile on the dashboard, so they must not link
+    // These three action methods have no tile on the dashboard, so they must not link
     const plain = page.locator('#actions tbody td:first-child code.inl');
-    await expect(plain).toHaveText([
-      'setChecked()',
-      'selectText()',
-      'scrollIntoViewIfNeeded()',
-      'blur()',
-    ]);
+    await expect(plain).toHaveText(['selectText()', 'scrollIntoViewIfNeeded()', 'blur()']);
     await expect(
       page
         .locator('#actions tbody td:first-child', { hasText: 'scrollIntoViewIfNeeded' })
         .locator('a')
     ).toHaveCount(0);
+  });
+
+  test('setChecked() links to its tile now that the dashboard has one', async ({ page }) => {
+    const chip = page.locator('#actions tbody td:first-child a.inl', { hasText: 'setChecked()' });
+    await expect(chip).toHaveAttribute('href', 'index.html#search=locator.setChecked()');
   });
 
   test('linked chips look like plain chips, with no default link colours', async ({ page }) => {

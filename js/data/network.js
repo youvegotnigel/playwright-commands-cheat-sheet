@@ -76,6 +76,29 @@ await page.route('**/api/**', route => {
     },
 
     {
+      name: 'route.fallback()',
+      level: 'advanced',
+      desc: 'Passes an intercepted request on to the next matching route handler, optionally with changed headers, URL, method or body. Handlers run newest first, so fallback() lets a specific mock hand anything it does not handle to a general one registered earlier.',
+      tip: 'Use fallback() when handlers are layered, such as a shared mock in a fixture plus a test-specific override. continue() sends the request straight to the network and skips every other handler, so the shared mock never runs.',
+      docs: 'https://playwright.dev/docs/api/class-route#route-fallback',
+      code: `// Registered first (e.g. in a fixture): runs last, for anything still unhandled
+await page.route('**/api/**', (route) => route.fulfill({ json: { items: [] } }));
+
+// Registered later in the test: runs first, handles one case, passes the rest on
+await page.route('**/api/**', async (route) => {
+  if (route.request().url().endsWith('/api/patients/42')) {
+    return route.fulfill({ json: { id: 42, name: 'Ada Lovelace' } });
+  }
+  await route.fallback();
+});
+
+// fallback() can also change the request for the next handler
+await page.route('**/api/**', (route) =>
+  route.fallback({ headers: { ...route.request().headers(), 'x-tenant': 'clinic-a' } })
+);`,
+    },
+
+    {
       name: 'route.fetch()',
       level: 'advanced',
       desc: 'Forwards the intercepted request to the real server, then returns the real response so you can modify it before the page receives it.',
@@ -221,6 +244,26 @@ await page.routeFromHAR('fixtures/api.har', {
 await page.routeFromHAR('fixtures/api.har', { update: true });
 
 await page.goto('/dashboard');`,
+    },
+
+    {
+      name: 'tracing.startHar()',
+      level: 'advanced',
+      desc: 'Records the network traffic of a browser context into a HAR file from code, between startHar() and stopHar(). Added in Playwright v1.60.',
+      tip: "Use mode: 'minimal' when the HAR only feeds routeFromHAR() replays, and urlFilter to keep third-party traffic out. A .zip path stores response bodies as separate files. Only one HAR recording can run per context at a time.",
+      docs: 'https://playwright.dev/docs/api/class-tracing#tracing-start-har',
+      code: `// Record only the API traffic, ready to replay with routeFromHAR()
+await context.tracing.startHar('hars/patients.har', {
+  urlFilter: '**/api/**',
+  mode: 'minimal',
+});
+const page = await context.newPage();
+await page.goto('/patients');
+await expect(page.getByRole('row').first()).toBeVisible();
+await context.tracing.stopHar();
+
+// Later: replay it instead of the real backend
+await page.routeFromHAR('hars/patients.har', { url: '**/api/**' });`,
     },
 
     {
