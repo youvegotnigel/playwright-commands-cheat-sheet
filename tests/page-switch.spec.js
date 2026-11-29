@@ -205,11 +205,11 @@ test.describe('Cross-page', () => {
       await expect(page.locator('#read-time'), path).toHaveText(/^\d+ min$/);
       times[path] = parseInt(await page.locator('#read-time').textContent(), 10);
     }
-    // Waits is the shortest guide and the API testing mind map the longest
+    // Waits is the shortest guide, and the two mind maps (API testing, fixtures) the longest
     const shortest = Math.min(...Object.values(times));
     const longest = Math.max(...Object.values(times));
     expect(times['/waiting.html']).toBe(shortest);
-    expect(times['/api-testing.html']).toBe(longest);
+    expect([times['/api-testing.html'], times['/fixtures.html']]).toContain(longest);
     expect(longest).toBeGreaterThan(shortest);
   });
 
@@ -241,7 +241,8 @@ test.describe('Cross-page', () => {
 
 /* ── PHONE LAYOUT ──────────────────────────────────────────────── */
 // Below 600px the tabs wrap into at most two centred rows of equal-width pills,
-// ceil(n / 2) on the first row. Four tabs make 2 + 2, five make 3 + 2, six make 3 + 3.
+// ceil(n / 2) on the first row. Four tabs make 2 + 2, five make 3 + 2, six make 3 + 3 and seven
+// make 4 + 3. Seven tabs also take the two-row layout on tablets, below 900px.
 async function tabRows(page) {
   return page.evaluate(() => {
     const switcher = document.querySelector('.page-switch');
@@ -289,6 +290,38 @@ function expectTidyRows({ inner, rows, sideScroll }, count, label) {
 }
 
 test.describe('Phone layout', () => {
+  // Seven pills need about 860px in one row, so tablets get the same tidy two rows as phones
+  for (const width of [900, 768, 640]) {
+    test(`on tablets seven tabs wrap into two tidy rows (${width}px)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto('/fixtures.html');
+      expectTidyRows(await tabRows(page), COUNT, `at ${width}`);
+    });
+  }
+
+  test('from 901px the seven tabs share one row, unclipped', async ({ page }) => {
+    await page.setViewportSize({ width: 901, height: 900 });
+    await page.goto('/fixtures.html');
+    const { rows, sideScroll } = await tabRows(page);
+    expect(rows.map((row) => row.length)).toEqual([COUNT]);
+    for (const tab of rows[0]) expect(tab.clipped).toBe(false);
+    expect(sideScroll).toBe(false);
+  });
+
+  test('on phones each of the seven pills stacks its icon over its label', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto('/fixtures.html');
+    const stacked = await page.locator('.page-tab').evaluateAll((tabs) =>
+      tabs.map((tab) => {
+        const icon = tab.querySelector('.tab-icon').getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(tab.lastChild);
+        return icon.bottom <= range.getBoundingClientRect().top + 1;
+      })
+    );
+    expect(stacked).toEqual(Array(COUNT).fill(true));
+  });
+
   for (const width of [360, 390]) {
     test(`on phones the tabs wrap into at most two centred rows (${width}px)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 740 });
@@ -319,7 +352,23 @@ test.describe('Phone layout', () => {
       }
     });
 
-    // Six tabs fill 3 + 3; with one tab fewer the same rule gives 3 + 2
+    // Removing an early tab shifts every later tab's position. WebKit did not re-match
+    // :has(> .page-tab:nth-child(7)) after such a shift, so the seven-tab layout stayed on six
+    // tabs (4 + 2). The tab count is now a quantity query on the tabs, which re-matches.
+    test(`the phone layout follows the count when an early tab goes (${width}px)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 740 });
+      for (const { path } of PAGES) {
+        await page.goto(path);
+        await page.evaluate(() =>
+          document.querySelector('.page-switch > .page-tab:not([aria-current])').remove()
+        );
+        expectTidyRows(await tabRows(page), COUNT - 1, `${path} at ${width}`);
+      }
+    });
+
+    // Seven tabs fill 4 + 3; with one tab fewer the same rule gives 3 + 3
     test(`the phone layout holds with one tab fewer (${width}px)`, async ({ page }) => {
       await page.setViewportSize({ width, height: 740 });
       for (const { path } of PAGES) {
@@ -409,9 +458,44 @@ test.describe('Page tabs: icon animation on click', () => {
     await expect(page.locator('.page-tab[aria-current] svg.icon-api')).toHaveClass(/\bplay\b/);
     expect(await accentAnimation('api')).toBe('node-pop');
 
+    await tab(page, 'Fixtures').click();
+    await expect(page.locator('.page-tab[aria-current] svg.icon-fixtures')).toHaveClass(/\bplay\b/);
+    expect(await accentAnimation('fixtures')).toBe('plug-in');
+
     await tab(page, 'Waits').click();
     await expect(page.locator('.page-tab[aria-current] svg.icon-waiting')).toHaveClass(/\bplay\b/);
     expect(await accentAnimation('waiting')).toBe('spin-back');
+  });
+
+  test('the Fixtures plug moves as one piece, about as long as the Waits icon', async ({
+    page,
+  }) => {
+    const parts = (name, part) =>
+      page
+        .locator(`svg.icon-${name} ${part}`)
+        .evaluateAll((els) =>
+          els.map((el) => [
+            getComputedStyle(el).animationName,
+            parseFloat(getComputedStyle(el).animationDuration),
+          ])
+        );
+
+    await page.goto('/');
+    await tab(page, 'Waits').click();
+    await expect(page.locator('.page-tab[aria-current] svg.icon-waiting')).toHaveClass(/\bplay\b/);
+    const [[, waits]] = await parts('waiting', '.loop');
+
+    await tab(page, 'Fixtures').click();
+    await expect(page.locator('.page-tab[aria-current] svg.icon-fixtures')).toHaveClass(/\bplay\b/);
+    // Prongs and body share the animation, so the plug never comes apart mid-move
+    const plug = await parts('fixtures', '.plug');
+    expect(plug).toHaveLength(2);
+    for (const [name, seconds] of plug) {
+      expect(name).toBe('plug-in');
+      expect(seconds).toBeGreaterThanOrEqual(waits);
+    }
+    // The cable stays still
+    expect(await parts('fixtures', 'path:not(.plug)')).toEqual([['none', 0]]);
   });
 
   test('the Mocks icon plays about as long as the Waits icon', async ({ page }) => {

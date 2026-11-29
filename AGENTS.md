@@ -29,6 +29,7 @@ locators.html           # Locator guide page (same shell as waiting.html)
 async.html              # Async guide page (same shell)
 mocking.html            # Mocking guide page (same shell)
 api-testing.html        # API testing mind map page (same shell, plus #mindmap)
+fixtures.html           # Fixtures mind map page (same shell, plus #mindmap and #flow)
 style.css               # all styles (single file)
 js/
   app.js                # UI logic: render tiles, filter/search, modal, meta bar
@@ -40,7 +41,8 @@ js/
   async.js              # Async guide content (SECTIONS)
   mocking.js            # Mocking guide content (SECTIONS)
   api-testing.js        # API testing mind map content (SECTIONS + MIND_MAP)
-  mind-map.js           # renderMindMap(): mind map, curved links, section breadcrumbs
+  fixtures.js           # Fixtures mind map content (SECTIONS + MIND_MAP + FLOW)
+  mind-map.js           # renderMindMap(): mind map, icons, curved links, section breadcrumbs
   page-tabs.js          # page tab icon animation on click
   visitor-counter.js    # increments the Supabase visitor count (once per session)
   visitor-display.js    # reads + displays the live count (polls, caches)
@@ -140,13 +142,13 @@ the guide pages also use):
 - **visitors** — see below.
 
 All fetches fail gracefully, falling back to the hardcoded values in `index.html`,
-`waiting.html`, `locators.html`, `async.html`, `mocking.html` and `api-testing.html` (the guides swap the commands count for their read time, so every page has four badges).
+`waiting.html`, `locators.html`, `async.html`, `mocking.html`, `api-testing.html` and `fixtures.html` (the guides swap the commands count for their read time, so every page has four badges).
 
 ## Guide pages
 
-`waiting.html`, `locators.html`, `async.html`, `mocking.html` and `api-testing.html` are guide pages
-next to the dashboard, reached through the **Commands / Waits / Selectors / Async / Mocks / API Tests**
-page switch on all six pages. Each guide is a data module
+`waiting.html`, `locators.html`, `async.html`, `mocking.html`, `api-testing.html` and `fixtures.html`
+are guide pages next to the dashboard, reached through the
+**Commands / Waits / Selectors / Async / Mocks / API Tests / Fixtures** page switch on all seven pages. Each guide is a data module
 plus one HTML page; `js/guide.js` renders them all:
 
 - `renderGuide(sections, { linkColumns })` draws the TOC and section tables, wires the Copy
@@ -161,6 +163,11 @@ plus one HTML page; `js/guide.js` renders them all:
 - `linkColumns` maps a section id to the column (0 or 1) whose chips link to
   `index.html#search=<full command name>` (e.g. `locator.all()`), only when the dashboard has a
   matching item. A chip with no match is a plain chip, so a link never lands on an empty grid.
+- `tiles` (optional) is a list of `[pattern, command name]` pairs. Each code example gets an
+  "On the dashboard" strip linking every matching tile, and matching chips link to their tile.
+  Tile links use `index.html#search=<name>&open=<name>`: the dashboard opens that command's modal
+  for an exact `open=` name and drops `open=` when the modal closes. The fixtures guide uses it
+  (`TILES` in `js/fixtures.js`).
 
 **API testing mind map** (`api-testing.html`, `js/api-testing.js`): seventeen sections rendered
 by `renderGuide()`, plus `MIND_MAP` drawn into `nav#mindmap` by `renderMindMap()` in
@@ -170,6 +177,15 @@ and thirteen branches, one per section, with short leaves as memory joggers; Fix
 heart. Curved SVG links are redrawn on resize; below 900px the map becomes a stacked tree. Every
 section gets a breadcrumb naming its branch with a link back to the map. Exposed as
 `window.apiSections` and `window.apiMindMap`.
+
+**Fixtures mind map** (`fixtures.html`, `js/fixtures.js`): seventeen sections on Playwright
+fixtures, a map with four groups (Know the built-ins, Build your own, Configure and compose, Ship
+it daily) and thirteen branches with `test.extend()` + POM as the gold heart, and `FLOW`, a
+lifecycle ribbon of ten steps in the run order measured on 1.65.1, drawn into `ol#flow`. The root
+and every branch name an `icon` from `ICONS` in `js/mind-map.js` (decorative line SVGs in the group
+colour; an unknown name draws nothing). The TypeScript comes from a clinic-portal reference suite
+that was type-checked and run green on 1.65.1. Exposed as `window.fixtureSections`,
+`window.fixtureMindMap` and `window.fixtureFlow`.
 
 Keep guide CSS scoped under `.guide`, keep it dark and CDN-free, and use `highlight()` for code.
 On the guides `categories` is not a window global: import `./js/data/index.js` instead.
@@ -201,13 +217,23 @@ every `expect(...)` that ends in `toBeOK()`, `.rejects` or `.resolves` is awaite
 `// Avoid` then `// Do this`; every section is reachable from the map; version notes never exceed
 the pinned `@playwright/test`; every example has balanced brackets and quotes.
 
+**Fixtures content rules** (`tests/fixtures-guide.spec.js` enforces them): in an unflagged example
+every `use()` call is awaited; worker fixtures never depend on `page`, `context` or `request`;
+every `newContext(` / `newPage(` is closed or disposed; `({}, use)` sits under an
+`// eslint-disable-next-line no-empty-pattern` comment; `new Date('...')` always has an offset;
+specs that use custom fixtures import `test` from the fixtures; `waitForTimeout(`, `{ testInfo }`,
+hard-coded names and `route.abort()` appear only on the thirteen flagged `pitfalls` rows, each
+`// Avoid` then `// Do this`.
+
 **Page tabs** carry custom inline SVG icons (`.tab-icon`, `aria-hidden`, `focusable="false"`):
 lines in `currentColor`, one `.accent` detail in the page's colour (`--accent` on `.icon-*`).
 `js/page-tabs.js` plays the landing page's icon animation after every tab click (a
 `sessionStorage` flag set on click), and the CSS motion sits inside
 `@media (prefers-reduced-motion: no-preference)`. The nav markup is identical on every page
 except `aria-current`. Below 600px the tabs wrap into at most two centred rows (`--cols` is 2, or
-3 from a fifth tab, so five tabs make 3 + 2 and six make 3 + 3); each icon's animation is scoped to its own `.icon-<page>` class.
+3 from a fifth tab, so five tabs make 3 + 2 and six make 3 + 3). Seven tabs make 4 + 3 below 900px,
+and below 600px each of those pills stacks its icon over a 13px label so "Commands" fits a quarter
+of a 360px screen. Each icon's animation is scoped to its own `.icon-<page>` class.
 
 ### Adding a guide
 
@@ -285,7 +311,8 @@ Playwright, configured in `playwright.config.js`. Projects: `chromium`,
   `meta-bar.spec.js` (meta bar + visitor counter), `highlight.spec.js` (highlighter),
   `waiting-guide.spec.js` (waiting guide page), `locator-guide.spec.js` (locator guide),
   `async-guide.spec.js` (async guide and its content rules), `mocking-guide.spec.js` (mocking guide and
-  its content rules), `api-guide.spec.js` (API testing mind map and its content rules), `guide-renderer.spec.js` and
+  its content rules), `api-guide.spec.js` (API testing mind map and its content rules), `fixtures-guide.spec.js`
+  (fixtures mind map, lifecycle ribbon and its content rules), `guide-renderer.spec.js` and
   `mind-map.spec.js` (unit tests of `js/guide.js` and `js/mind-map.js` on fixture data, through
   the `openHarness()` page) and `page-switch.spec.js` (the page
   switch, cross-page checks, phone tab layout and tab animation, driven by `PAGES`).

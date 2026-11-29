@@ -879,10 +879,18 @@ test.describe('Waiting guide: colours', () => {
             outline: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`,
           };
         });
-    expect(await look('.page-tab:not([aria-current])')).toEqual(
-      await look('.filter-btn:not(.active)')
+    // On phones the seven tabs stack icon over label at 13px: at 15px the longest label does not
+    // fit a quarter of a 360px screen. Everything else still matches the pills exactly.
+    const phone = (page.viewportSize()?.width ?? 1280) <= 600;
+    const sized = async (sel) => {
+      const { size, ...rest } = await look(sel);
+      if (sel.startsWith('.page-tab') && phone) expect(size, sel).toBe('13px');
+      return phone ? rest : { size, ...rest };
+    };
+    expect(await sized('.page-tab:not([aria-current])')).toEqual(
+      await sized('.filter-btn:not(.active)')
     );
-    expect(await look('.page-tab[aria-current]')).toEqual(await look('.filter-btn.active'));
+    expect(await sized('.page-tab[aria-current]')).toEqual(await sized('.filter-btn.active'));
   });
 
   test('copied feedback turns the button green', async ({ page }) => {

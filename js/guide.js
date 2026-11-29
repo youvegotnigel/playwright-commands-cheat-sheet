@@ -23,6 +23,10 @@ function chipMethod(chip) {
 }
 
 const COMMAND_NAMES = categories.flatMap((c) => c.items.map((i) => i.name));
+// The tile class of each command, so a tile link wears its tile's flat fill
+const TILE_CLASS = Object.fromEntries(
+  categories.flatMap((c) => c.items.map((i) => [i.name, c.cls]))
+);
 
 // Dashboard search for a chip. Prefer the matching command's full name (receiver.key(), then
 // key(), then any obj.key()) so the link lands on a short list holding that tile, not on every
@@ -40,12 +44,42 @@ function searchTerm(chip) {
   );
 }
 
+/* ── TILE LINKS ───────────────────────────────────────────────── */
+// A guide can pass `tiles`: [pattern, command name] pairs, in display order. A code example gets
+// an "On the dashboard" strip linking every tile whose pattern matches it, and a chip that
+// matches a pattern links to that tile. The link opens the tile's modal on the dashboard
+// (#search=<name>&open=<name>). A name the dashboard does not have never makes a link.
+export const tileHref = (name) => {
+  const n = encodeURIComponent(name);
+  return `index.html#search=${n}&open=${n}`;
+};
+
+function tilesFor(code, tiles) {
+  const names = (tiles ?? [])
+    .filter(([pattern, name]) => pattern.test(code) && COMMAND_NAMES.includes(name))
+    .map(([, name]) => name);
+  return [...new Set(names)];
+}
+
+function tileStrip(code, tiles) {
+  const names = tilesFor(code, tiles);
+  if (!names.length) return '';
+  const links = names
+    .map(
+      (n) =>
+        `<a class="tile-link ${TILE_CLASS[n]}" href="${tileHref(n)}" title="Open this command">${esc(n)}</a>`
+    )
+    .join('');
+  return `<p class="tile-strip"><span>On the dashboard</span>${links}</p>`;
+}
+
 // Same rule as the dashboard: a snippet that starts with npx or a # comment is shell
 const highlightCode = (code) => (/^\s*(npx|#)/.test(code) ? highlightShell(code) : highlight(code));
 
 // Inline markup: `code` becomes a highlighted chip (a link when `link` is set and the
-// dashboard knows the method), <tag>X</tag> a warning tag
-export function inline(text, link = false) {
+// dashboard knows the method, or when a `tiles` pattern names its tile), <tag>X</tag> a
+// warning tag
+export function inline(text, link = false, tiles = null) {
   return text
     .split(/(`[^`]+`|<tag>[^<]+<\/tag>)/)
     .map((part) => {
@@ -54,6 +88,10 @@ export function inline(text, link = false) {
         // <wbr> after "." and "(" lets a long chip wrap between tokens instead of mid-word,
         // without adding characters to the text a reader selects
         const html = highlight(chip).replace(/([.(])/g, '$1<wbr>');
+        const [tile] = tilesFor(chip, tiles);
+        if (tile) {
+          return `<a class="inl" href="${tileHref(tile)}" title="Open ${esc(tile)} in the commands dashboard">${html}</a>`;
+        }
         const term = link ? searchTerm(chip) : null;
         if (term) {
           const href = `index.html#search=${encodeURIComponent(term)}`;
@@ -84,10 +122,11 @@ async function copySnippet(btn, sections) {
 }
 
 // Renders the TOC and section tables, wires the Copy buttons and fills the meta-bar.
-// linkColumns maps a section id to the column (0 or 1) whose chips link back.
+// linkColumns maps a section id to the column (0 or 1) whose chips link back. tiles (optional)
+// adds tile links: see TILE LINKS above.
 // Optional section fields: tagline (a one-line takeaway under the heading) and lead
 // (a callout after the table, titled leadTitle, by default "Lead's note.").
-export function renderGuide(sections, { linkColumns }) {
+export function renderGuide(sections, { linkColumns, tiles = null }) {
   const toc = document.getElementById('toc');
   const main = document.getElementById('content');
   sections.forEach((s, n) => {
@@ -97,12 +136,12 @@ export function renderGuide(sections, { linkColumns }) {
     const rows = s.rows
       .map((r, row) => {
         const third = s.text
-          ? inline(r[2])
+          ? inline(r[2], false, tiles)
           : `<div class="block"><pre><code>${highlightCode(r[2])}</code></pre>
-            <button class="guide-copy" type="button" data-section="${n}" data-row="${row}">Copy</button></div>`;
+            <button class="guide-copy" type="button" data-section="${n}" data-row="${row}">Copy</button></div>${tileStrip(r[2], tiles)}`;
         return `<tr class="${r[3] ? 'flag' : ''}">
-          <td data-label="${esc(s.cols[0])}">${inline(r[0], linkCol === 0)}</td>
-          <td data-label="${esc(s.cols[1])}">${inline(r[1], linkCol === 1)}</td>
+          <td data-label="${esc(s.cols[0])}">${inline(r[0], linkCol === 0, tiles)}</td>
+          <td data-label="${esc(s.cols[1])}">${inline(r[1], linkCol === 1, tiles)}</td>
           <td data-label="${esc(s.cols[2])}">${third}</td></tr>`;
       })
       .join('');
@@ -110,14 +149,14 @@ export function renderGuide(sections, { linkColumns }) {
       'beforeend',
       `<section id="${s.id}">
         <h2><span class="num">${num}</span>${esc(s.title)}</h2>
-        ${s.tagline ? `<p class="tagline">${inline(s.tagline)}</p>` : ''}
-        ${s.note ? `<p class="note">${inline(s.note)}</p>` : ''}
+        ${s.tagline ? `<p class="tagline">${inline(s.tagline, false, tiles)}</p>` : ''}
+        ${s.note ? `<p class="note">${inline(s.note, false, tiles)}</p>` : ''}
         <div class="table-card"><table>
           <colgroup><col class="c1"><col class="c2"><col class="c3"></colgroup>
           <thead><tr>${s.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
-        ${s.lead ? `<p class="lead-note"><strong>${esc(s.leadTitle ?? LEAD_TITLE)}</strong> ${inline(s.lead)}</p>` : ''}
+        ${s.lead ? `<p class="lead-note"><strong>${esc(s.leadTitle ?? LEAD_TITLE)}</strong> ${inline(s.lead, false, tiles)}</p>` : ''}
       </section>`
     );
   });

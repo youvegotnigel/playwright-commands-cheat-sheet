@@ -39,6 +39,7 @@ playwright-commands-cheat-sheet/
 ├── async.html                    # Async guide page: same shell as locators.html
 ├── mocking.html                  # Mocking guide page: same shell as locators.html
 ├── api-testing.html              # API testing mind map page: same shell, plus nav#mindmap
+├── fixtures.html                 # Fixtures mind map page: same shell, plus nav#mindmap and ol#flow
 ├── style.css                     # Single stylesheet: dark theme, flat pastel category tile fills
 ├── js/
 │   ├── app.js                    # Primary logic: render, filter, search, modal, meta-bar (~350 lines)
@@ -50,7 +51,8 @@ playwright-commands-cheat-sheet/
 │   ├── async.js                  # Async guide: SECTIONS content
 │   ├── mocking.js                # Mocking guide: SECTIONS content
 │   ├── api-testing.js            # API testing mind map: SECTIONS + MIND_MAP content
-│   ├── mind-map.js               # renderMindMap(): mind map, curved links, section breadcrumbs
+│   ├── fixtures.js               # Fixtures mind map: SECTIONS + MIND_MAP + FLOW (lifecycle ribbon)
+│   ├── mind-map.js               # renderMindMap(): mind map, icons, curved links, section breadcrumbs
 │   ├── page-tabs.js              # Page tab icon animation after a tab click
 │   ├── popular-commands.js       # Command open tracking via Supabase (~95 lines)
 │   ├── visitor-counter.js        # Visitor increment on page load (~40 lines)
@@ -67,7 +69,7 @@ playwright-commands-cheat-sheet/
 │       ├── network.js            # Network & Mocking (route, fulfill, HAR, WebSocket…)
 │       ├── api.js                # API commands (request.get/post/put/delete…)
 │       ├── accessibility.js      # Accessibility commands (ARIA roles, aria-*)
-│       ├── fixtures.js           # Fixtures (test.extend(), scopes, auto, option fixtures)
+│       ├── fixtures.js           # Fixtures (test.extend(), scopes, auto, options, mergeTests(), title/box/timeout)
 │       ├── clock.js              # Clock & Time (clock.install(), setFixedTime, fastForward…)
 │       ├── tracing.js            # Tracing & Debugging (trace, pause(), codegen, show-trace…)
 │       ├── component.js          # Component Testing (stories model, mount(), migration…)
@@ -85,6 +87,7 @@ playwright-commands-cheat-sheet/
 │   ├── async-guide.spec.js       # Async guide + async content rules (floating promises, multi-user)
 │   ├── mocking-guide.spec.js     # Mocking guide + mocking content rules (awaited routes, resolved handlers)
 │   ├── api-guide.spec.js         # API testing mind map: map, sections, API content rules
+│   ├── fixtures-guide.spec.js    # Fixtures mind map: map, icons, lifecycle ribbon, fixture content rules
 │   ├── guide-renderer.spec.js    # Unit: inline(), tagline, lead, shell highlighting, read time
 │   ├── mind-map.spec.js          # Unit: renderMindMap() on a fixture map: markup, crumbs, links
 │   ├── page-switch.spec.js       # Page switch, cross-page checks, phone tab layout, tab animation
@@ -271,9 +274,9 @@ regex tokenization, so `Copy` always yields the original source exactly.
 
 ## Guide Pages
 
-`waiting.html`, `locators.html`, `async.html`, `mocking.html` and `api-testing.html` are sister pages
-of the dashboard, reached through the **Commands / Waits / Selectors / Async / Mocks / API Tests** page
-switch (`nav.page-switch`, links styled `.page-tab`, identical on all six pages except `aria-current`). Each guide is a data module plus one page,
+`waiting.html`, `locators.html`, `async.html`, `mocking.html`, `api-testing.html` and `fixtures.html` are sister pages
+of the dashboard, reached through the **Commands / Waits / Selectors / Async / Mocks / API Tests / Fixtures** page
+switch (`nav.page-switch`, links styled `.page-tab`, identical on all seven pages except `aria-current`). Each guide is a data module plus one page,
 rendered by the shared `js/guide.js`.
 
 - **Waiting guide** (`js/waiting.js`): a restyled port of the standalone "Playwright Waiting Cheat
@@ -301,6 +304,20 @@ rendered by the shared `js/guide.js`.
   resize, a stacked tree below 900px, and a breadcrumb with a link back to the map on every section.
   The code is the verified reference suite (users API), kept verbatim. Exposed as
   `window.apiSections` and `window.apiMindMap`.
+- **Fixtures mind map** (`js/fixtures.js`): seventeen sections on Playwright fixtures in TypeScript
+  (fixtures in one minute, built-ins, TestInfo + WorkerInfo, lifecycle + order, `test.extend()` +
+  POM, hooks vs fixtures, setup + teardown, test vs worker scope, auto fixtures, option fixtures,
+  overriding built-ins, `mergeTests()`, report + timeouts, daily recipes, thirteen common mistakes
+  flagged `// Avoid` then `// Do this`, summary, pro tips), plus `MIND_MAP` (four groups, thirteen
+  branches, `test.extend()` + POM as the gold heart, a line icon on the root and every branch) and
+  `FLOW`, the lifecycle ribbon (`ol#flow`, ten steps in the run order measured on 1.65.1, coloured
+  worker / hook / test / test body), drawn by `renderFlow()` in the module. Examples come from a
+  clinic-portal reference suite (nurse and doctor roles, patients API) that was type-checked and
+  run green; the reference suite is not in the repo. Exposed as `window.fixtureSections`,
+  `window.fixtureMindMap` and `window.fixtureFlow`.
+- **Mind map icons.** A map's root and branches may name an `icon` from `ICONS` in
+  `js/mind-map.js` (20 x 20 line drawings, `currentColor`, parts with class `dot` filled). Icons
+  are decorative SVGs in the group colour, dark on the gold heart; an unknown name draws nothing.
 - **One renderer.** `renderGuide(sections, { linkColumns })` in `js/guide.js` draws the TOC and
   tables, wires the Copy buttons and calls `loadMetaBadges()`. Never fork it per guide.
 - **Content lives in each module's `SECTIONS`** (row = `[col1, col2, col3, flag?]`; a trailing
@@ -308,27 +325,37 @@ rendered by the shared `js/guide.js`.
   and `lead` (a callout after the table, titled `leadTitle`, default "Lead's note."). Backticks make a code chip and `<tag>X</tag>` makes a warning tag.
   `text: true` makes the third column prose. Exposed as `window.waitingSections` /
   `window.locatorSections` / `window.asyncSections` / `window.mockingSections` /
-  `window.apiSections` for tests.
+  `window.apiSections` / `window.fixtureSections` for tests.
 - **Code uses the dashboard's `highlight()`**, so all pages share one token palette (a snippet
   that starts with `npx` or a `#` comment uses `highlightShell()`, as on the dashboard). The six
   `.tok-*` rules in `style.css` match `#m-code` and `.guide`.
 - **All guide CSS is scoped under `.guide`.** The global `pre` rule and generic class names would
   otherwise collide with the dashboard.
+- **Tile links** (opt-in, the fixtures guide uses them). `renderGuide(sections, { tiles })` takes
+  `[pattern, command name]` pairs. Each code example gets an "On the dashboard" strip of every
+  tile whose pattern matches it, in table order, each a mini tile in its category's fill, and any
+  chip that matches a pattern (cells, taglines, notes, leads; `inline(text, link, tiles)`) links to
+  its tile. Tile links go to `index.html#search=<name>&open=<name>`, which opens that command's
+  modal on the dashboard; a name the dashboard lacks never makes a link. The fixtures spec checks
+  every name exists, no pattern is dead, each strip matches the table, and every link opens its
+  modal.
 - **Links back.** Each module's `LINK_COLUMN` maps a section id to the column (0 or 1) whose chips
   link to `index.html#search=<full command name>`, for example `all()` to `#search=locator.all()`
   (`searchTerm()` tries `receiver.key()`, `key()`, then any `obj.key()`, else the bare key). A
   chip no command name mentions is not a link, so a link never lands on an empty grid.
 - **Page tabs** carry custom inline SVG icons (`svg.tab-icon.icon-<page>`, `aria-hidden`,
   `focusable="false"`), so the tabs are announced as plain text. Lines use `currentColor`; one
-  `.accent` part takes the page colour from `--accent` (green, sky, purple, rose, amber, peach). `js/page-tabs.js`
+  `.accent` part takes the page colour from `--accent` (green, sky, purple, rose, amber, peach, coral). `js/page-tabs.js`
   plays the landing page's icon animation after every tab click (a `sessionStorage` flag set on
   click; storage errors just skip it). All motion sits inside
   `@media (prefers-reduced-motion: no-preference)`. Each icon's animation is scoped to its own
   `.icon-<page>` class. Below 600px the tabs wrap into at most two centred rows of equal-width
   pills (`--cols` is 2, or 3 once there is a fifth tab, so four tabs make 2 + 2, five make
-  3 + 2 and six make 3 + 3); from 600px they share one row.
+  3 + 2 and six make 3 + 3). Seven tabs make 4 + 3 below 900px (they need about 860px for one
+  row); below 600px each of those pills stacks its icon over a 13px label, the one place a tab
+  differs from the 15px filter pills. From 900px the seven share one row.
 - **Specs pin content and colours.** `tests/waiting-guide.spec.js`,
-  `tests/locator-guide.spec.js`, `tests/async-guide.spec.js`, `tests/mocking-guide.spec.js` and `tests/api-guide.spec.js` check every cell against `SECTIONS`, the colour palette, WCAG AA
+  `tests/locator-guide.spec.js`, `tests/async-guide.spec.js`, `tests/mocking-guide.spec.js`, `tests/api-guide.spec.js` and `tests/fixtures-guide.spec.js` check every cell against `SECTIONS`, the colour palette, WCAG AA
   contrast, and that tokens, header, meta-bar and tabs match the dashboard. The locator spec also
   enforces its content rules: discouraged patterns only on flagged rows, `// Fragile` before
   `// Robust`, version notes no newer than the pinned `@playwright/test`, and balanced brackets
@@ -341,6 +368,11 @@ rendered by the shared `js/guide.js`.
   shows `// Wrong` then `// Right`. The API spec enforces awaited `toBeOK()` / `.rejects`, a
   `ctx.dispose()` for every `newContext(`, discouraged patterns (axios, `data: JSON.stringify(`,
   sleeps) only on the sixteen flagged pitfalls, and that every section is reachable from the map.
+  The fixtures spec enforces that every `use()` call is awaited, worker fixtures never take `page`,
+  `context` or `request`, every context or page opened is closed or disposed, `({}, use)` always
+  carries its `no-empty-pattern` comment, clock dates carry an offset, specs using custom fixtures
+  import `test` from the fixtures, sleeps and `{ testInfo }` appear only on the thirteen flagged
+  mistakes, and the ribbon follows the measured run order.
   `tests/page-switch.spec.js` holds the
   page switch, cross-page, phone layout and tab animation tests, driven by `PAGES`.
   Shared helpers live in `tests/helpers/guide.js`. Update the specs alongside any intended
@@ -363,7 +395,7 @@ rendered by the shared `js/guide.js`.
 
 | Mechanism | Used for |
 |-----------|---------|
-| URL hash | Filter + search state (`#filter=beginner&search=goto`) |
+| URL hash | Filter + search state (`#filter=beginner&search=goto`); `open=<command name>` also opens that command's modal (exact name; closing the modal drops it) |
 | `localStorage` | Popularity counts cache, visitor count cache |
 | `sessionStorage` | Per-session dedup for visitor increment and command opens |
 | `window.categories` | Exposed for test access (via `page.evaluate`) |
@@ -459,7 +491,7 @@ await page.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', {
 
 - **No build step.** Never introduce a bundler, transpiler, or import from a CDN. The app must work by opening `index.html` directly with a static file server.
 - **`npm run lint` covers `js/` only.** `eslint.config.js` does define a `tests/**/*.js` block, but the `lint` script runs `eslint js/`, so test files are Prettier-formatted and never linted in practice. Pass `npx eslint tests/` explicitly if you want them checked.
-- **Meta-bar fallbacks live in six pages.** `index.html`, `waiting.html`, `locators.html`, `async.html`, `mocking.html` and `api-testing.html` all hold `#pw-version` and `#last-updated` fallback values, shown when the runtime fetches fail. Bump all six on a Playwright release (a cross-page test checks they match).
+- **Meta-bar fallbacks live in seven pages.** `index.html`, `waiting.html`, `locators.html`, `async.html`, `mocking.html`, `api-testing.html` and `fixtures.html` all hold `#pw-version` and `#last-updated` fallback values, shown when the runtime fetches fail. Bump all seven on a Playwright release (a cross-page test checks they match).
 - **`js/meta.json` is auto-updated by CI.** Do not manually edit it; the `stamp-date.yml` workflow overwrites it on every push to master. Those stamp commits land only on master, so a stale date on `develop` is expected, and editing the file there makes the PR conflict.
 - **Supabase URLs are public but RLS-protected.** The Supabase project URL and anon key are intentionally embedded in client-side JS. RLS policies ensure users can only increment counts, never read raw rows directly (aggregates only).
 - **`data-integrity.spec.js` is your schema enforcer.** Run it after any change to `js/data/`. It validates required fields, the level enum, docs URLs, global name uniqueness, and the dash ban. It checks `code` length only — it does **not** parse the snippet, so a syntax error in an example will ship silently. Read your example back before committing.
