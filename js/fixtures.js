@@ -1442,12 +1442,70 @@ const FLOW = [
   { scope: 'worker', title: 'Worker teardown', text: 'when the worker shuts down' },
 ];
 
+// The dashboard tiles each example uses, in the order the strips list them: [pattern, tile].
+// A code example gets an "On the dashboard" strip of every matching tile, and a chip that
+// matches links to its tile. Fixtures first, then config, test API, hooks, browser and network,
+// locators, assertions, API calls.
+const TILES = [
+  [/\b(?:test|base)\.extend\b/, 'test.extend()'],
+  [/await use\([^;]*\);(?:[ \t]*\/\/[^\n]*)?\n\s*(?![\s}\]])/, 'Fixture setup & teardown'],
+  [/scope: 'worker'/, 'Worker-scoped fixture'],
+  [/auto: true/, 'Auto fixture'],
+  [/option: true/, 'Option fixtures'],
+  [/^\s*(?:page|context|storageState|request|browser): async \(\{/m, 'Override a built-in fixture'],
+  [/\bmergeTests\b/, 'mergeTests()'],
+  [
+    /\{ (?:scope|auto)[^}\n]*\b(?:title|box|timeout):|^\{ timeout: |^(?:title|box: true|timeout)$/,
+    'Fixture options (title, box, timeout)',
+  ],
+  [/\bstorageState\b/, 'storageState auth'],
+  [/\bdependencies: \[/, 'projects (dependencies)'],
+  [/\bbaseURL\b/, 'baseURL'],
+  [/\bfullyParallel\b/, 'fullyParallel'],
+  [/\btest\.use\(/, 'test.use()'],
+  [/\btest\.info\(\)/, 'test.info()'],
+  [/\btest\.skip\(/, 'test.skip()'],
+  [/\bbeforeAll\b/, 'beforeAll()'],
+  [/\bbeforeEach\b/, 'beforeEach()'],
+  [/\bafterEach\b/, 'afterEach()'],
+  [/\bafterAll\b/, 'afterAll()'],
+  [/\bclock\.setFixedTime\(/, 'clock.setFixedTime()'],
+  [/\btimezoneId\b/, 'Clock + timezoneId'],
+  [/\baddInitScript\(/, 'addInitScript()'],
+  [/\bcontext\.route\(/, 'context.route()'],
+  [/\broute\.fulfill\(/, 'route.fulfill()'],
+  [/\bon\('console'/, 'on(console)'],
+  [/\bon\('pageerror'/, 'on(pageerror)'],
+  [/\bon\('response'/, "on('response')"],
+  [/\bAxeBuilder\b/, 'AxeBuilder - WCAG tags & rules'],
+  [/\bcdp\.send\(/, 'cdpSession.send()'],
+  [/\.goto\(/, 'goto()'],
+  [/\.screenshot\(/, 'screenshot()'],
+  [/\bwaitForTimeout\(/, 'waitForTimeout()'],
+  [/\bgetByRole\(/, 'getByRole()'],
+  [/\bgetByLabel\(/, 'getByLabel()'],
+  [/\bgetByTestId\(/, 'getByTestId()'],
+  [/\.filter\(\{/, 'filter()'],
+  [/\.toBeVisible\(/, 'toBeVisible()'],
+  [/\.toBeHidden\(/, 'toBeHidden()'],
+  [/\.toBeEnabled\(/, 'toBeEnabled()'],
+  [/\.toHaveText\(/, 'toHaveText()'],
+  [/\.toHaveCount\(/, 'toHaveCount()'],
+  [/\.toHaveTitle\(/, 'toHaveTitle()'],
+  [/\.toBeOK\(/, 'toBeOK()'],
+  [/\bexpect\.poll\(/, 'expect.poll()'],
+  [/\brequest\.get\b/, 'request.get()'],
+  [/\brequest\.post\b|\bauth\.post\(/, 'request.post()'],
+];
+
 // Expose for tests via page.evaluate() (same rationale as window.categories)
 window.fixtureSections = SECTIONS;
 window.fixtureMindMap = MIND_MAP;
 window.fixtureFlow = FLOW;
+window.fixtureTiles = TILES.map(([pattern, name]) => [pattern.source, pattern.flags, name]);
 
-// Column that holds method names, per section: those chips link back to the dashboard
+// Column that holds method names, per section: those chips link back to a dashboard search.
+// Chips and examples that match TILES link straight to their tile instead.
 const LINK_COLUMN = { builtins: 0 };
 
 // The lifecycle ribbon: one numbered step per stage, coloured by who owns it
@@ -1458,11 +1516,11 @@ function renderFlow(el = document.getElementById('flow')) {
     (step, i) =>
       `<li class="fx-step fx-${step.scope}"><span class="fx-n">${i + 1}</span>` +
       `<span class="fx-scope">${SCOPE_LABEL[step.scope]}</span>` +
-      `<strong class="fx-title">${inline(step.title)}</strong>` +
-      `<span class="fx-text">${inline(step.text)}</span></li>`
+      `<strong class="fx-title">${inline(step.title, false, TILES)}</strong>` +
+      `<span class="fx-text">${inline(step.text, false, TILES)}</span></li>`
   ).join('');
 }
 
-renderGuide(SECTIONS, { linkColumns: LINK_COLUMN });
+renderGuide(SECTIONS, { linkColumns: LINK_COLUMN, tiles: TILES });
 renderMindMap(MIND_MAP);
 renderFlow();

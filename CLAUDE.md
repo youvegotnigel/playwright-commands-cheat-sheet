@@ -69,7 +69,7 @@ playwright-commands-cheat-sheet/
 │       ├── network.js            # Network & Mocking (route, fulfill, HAR, WebSocket…)
 │       ├── api.js                # API commands (request.get/post/put/delete…)
 │       ├── accessibility.js      # Accessibility commands (ARIA roles, aria-*)
-│       ├── fixtures.js           # Fixtures (test.extend(), scopes, auto, option fixtures)
+│       ├── fixtures.js           # Fixtures (test.extend(), scopes, auto, options, mergeTests(), title/box/timeout)
 │       ├── clock.js              # Clock & Time (clock.install(), setFixedTime, fastForward…)
 │       ├── tracing.js            # Tracing & Debugging (trace, pause(), codegen, show-trace…)
 │       ├── component.js          # Component Testing (stories model, mount(), migration…)
@@ -331,6 +331,14 @@ rendered by the shared `js/guide.js`.
   `.tok-*` rules in `style.css` match `#m-code` and `.guide`.
 - **All guide CSS is scoped under `.guide`.** The global `pre` rule and generic class names would
   otherwise collide with the dashboard.
+- **Tile links** (opt-in, the fixtures guide uses them). `renderGuide(sections, { tiles })` takes
+  `[pattern, command name]` pairs. Each code example gets an "On the dashboard" strip of every
+  tile whose pattern matches it, in table order, each a mini tile in its category's fill, and any
+  chip that matches a pattern (cells, taglines, notes, leads; `inline(text, link, tiles)`) links to
+  its tile. Tile links go to `index.html#search=<name>&open=<name>`, which opens that command's
+  modal on the dashboard; a name the dashboard lacks never makes a link. The fixtures spec checks
+  every name exists, no pattern is dead, each strip matches the table, and every link opens its
+  modal.
 - **Links back.** Each module's `LINK_COLUMN` maps a section id to the column (0 or 1) whose chips
   link to `index.html#search=<full command name>`, for example `all()` to `#search=locator.all()`
   (`searchTerm()` tries `receiver.key()`, `key()`, then any `obj.key()`, else the bare key). A
@@ -387,7 +395,7 @@ rendered by the shared `js/guide.js`.
 
 | Mechanism | Used for |
 |-----------|---------|
-| URL hash | Filter + search state (`#filter=beginner&search=goto`) |
+| URL hash | Filter + search state (`#filter=beginner&search=goto`); `open=<command name>` also opens that command's modal (exact name; closing the modal drops it) |
 | `localStorage` | Popularity counts cache, visitor count cache |
 | `sessionStorage` | Per-session dedup for visitor increment and command opens |
 | `window.categories` | Exposed for test access (via `page.evaluate`) |

@@ -163,6 +163,11 @@ plus one HTML page; `js/guide.js` renders them all:
 - `linkColumns` maps a section id to the column (0 or 1) whose chips link to
   `index.html#search=<full command name>` (e.g. `locator.all()`), only when the dashboard has a
   matching item. A chip with no match is a plain chip, so a link never lands on an empty grid.
+- `tiles` (optional) is a list of `[pattern, command name]` pairs. Each code example gets an
+  "On the dashboard" strip linking every matching tile, and matching chips link to their tile.
+  Tile links use `index.html#search=<name>&open=<name>`: the dashboard opens that command's modal
+  for an exact `open=` name and drops `open=` when the modal closes. The fixtures guide uses it
+  (`TILES` in `js/fixtures.js`).
 
 **API testing mind map** (`api-testing.html`, `js/api-testing.js`): seventeen sections rendered
 by `renderGuide()`, plus `MIND_MAP` drawn into `nav#mindmap` by `renderMindMap()` in

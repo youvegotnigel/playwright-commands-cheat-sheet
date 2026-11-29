@@ -212,3 +212,134 @@ test.describe('renderGuide(): read time', () => {
     await expect(page.locator('#read-time')).toHaveText('1 min');
   });
 });
+
+/* ── TILE LINKS ────────────────────────────────────────────────── */
+// renderGuide(sections, { tiles }): [pattern, command name] pairs. Code examples get an
+// "On the dashboard" strip, and matching chips link straight to the tile's modal.
+test.describe('renderGuide(): tile links', () => {
+  // Patterns cross the evaluate boundary as [source, flags, name]
+  const renderTiles = (page, sections, tiles) =>
+    page.evaluate(
+      async ([secs, pairs]) => {
+        const { renderGuide } = await import('/js/guide.js');
+        window.unitSections = secs;
+        const tiles = pairs.map(([src, flags, name]) => [new RegExp(src, flags), name]);
+        renderGuide(secs, { linkColumns: {}, tiles });
+      },
+      [sections, tiles.map(([re, name]) => [re.source, re.flags, name])]
+    );
+  const TILES = [
+    [/\.goto\(/, 'goto()'],
+    [/toBeVisible\(/, 'toBeVisible()'],
+    [/scope: 'worker'/, 'Worker-scoped fixture'],
+    [/\.goto\(/, 'goto()'], // a duplicate name is listed once
+    [/never-there/, 'test.use()'],
+    [/\bawait\b/, 'No such command'], // unknown to the dashboard: never a link
+  ];
+  const href = (name) =>
+    `index.html#search=${encodeURIComponent(name)}&open=${encodeURIComponent(name)}`;
+
+  test('a code example lists its tiles in table order, each once', async ({ page }) => {
+    await renderTiles(
+      page,
+      [
+        section(
+          {},
+          "await page.goto('/');\nawait expect(x).toBeVisible();\nawait page.goto('/b');"
+        ),
+      ],
+      TILES
+    );
+    const strip = page.locator('#one td .block + .tile-strip');
+    await expect(strip.locator('> span')).toHaveText('On the dashboard');
+    await expect(strip.locator('a.tile-link')).toHaveText(['goto()', 'toBeVisible()']);
+    await expect(strip.locator('a.tile-link').first()).toHaveAttribute('href', href('goto()'));
+  });
+
+  test('each tile link wears its tile category fill and the dark tile text', async ({ page }) => {
+    await renderTiles(page, [section({}, "{ scope: 'worker' }\nawait page.goto('/');")], TILES);
+    const links = page.locator('a.tile-link');
+    await expect(links.nth(0)).toHaveClass('tile-link utility');
+    await expect(links.nth(1)).toHaveClass('tile-link fixture');
+    await expect(links.nth(1)).toHaveCSS('background-color', 'rgb(240, 119, 122)');
+    await expect(links.nth(1)).toHaveCSS('color', 'rgb(15, 23, 42)');
+  });
+
+  test('no strip when nothing matches, in prose sections, or without tiles', async ({ page }) => {
+    await renderTiles(
+      page,
+      [
+        { ...section({}, 'const nothing = here;'), id: 'none' },
+        { ...section({ text: true }, 'Prose that says page.goto( once'), id: 'prose' },
+      ],
+      TILES
+    );
+    await expect(page.locator('.tile-strip')).toHaveCount(0);
+    await page.reload();
+    await render(page, [section()]);
+    await expect(page.locator('.tile-strip, a.tile-link')).toHaveCount(0);
+  });
+
+  test('chips that match a pattern link to their tile, anywhere in a section', async ({ page }) => {
+    await renderTiles(
+      page,
+      [
+        section({
+          tagline: "Use `{ scope: 'worker' }` for cost",
+          lead: 'Then `page.goto()` and `await use()`',
+          rows: [['`page.goto()`', 'plain `use()`', "await page.goto('/');"]],
+        }),
+      ],
+      TILES
+    );
+    const links = await page
+      .locator('a.inl')
+      .evaluateAll((els) => els.map((a) => [a.textContent, a.getAttribute('href')]));
+    expect(links).toEqual([
+      ["{ scope: 'worker' }", href('Worker-scoped fixture')],
+      ['page.goto()', href('goto()')],
+      ['page.goto()', href('goto()')],
+    ]);
+    await expect(page.locator('code.inl', { hasText: 'use()' })).toHaveCount(2);
+  });
+
+  test('a tile link beats a link column search for the same chip', async ({ page }) => {
+    await page.evaluate(async () => {
+      const { renderGuide } = await import('/js/guide.js');
+      renderGuide(
+        [
+          {
+            id: 'one',
+            title: 'One',
+            cols: ['A', 'B', 'C'],
+            rows: [['`page.goto()`', 'b', 'c']],
+            text: true,
+          },
+        ],
+        { linkColumns: { one: 0 }, tiles: [[/goto/, 'goto()']] }
+      );
+    });
+    await expect(page.locator('a.inl')).toHaveAttribute(
+      'href',
+      'index.html#search=goto()&open=goto()'
+    );
+  });
+
+  test('the strip sits outside the code, so Copy still copies the source exactly', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      window.__copied = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: (t) => (window.__copied.push(t), Promise.resolve()) },
+      });
+    });
+    await page.reload();
+    const code = "await page.goto('/');";
+    await renderTiles(page, [section({}, code)], TILES);
+    await expect(page.locator('pre')).toHaveText(code);
+    await page.locator('.guide-copy').click();
+    expect(await page.evaluate(() => window.__copied)).toEqual([code]);
+  });
+});

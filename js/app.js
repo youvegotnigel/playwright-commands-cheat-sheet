@@ -193,7 +193,11 @@ function openModal(item) {
 }
 
 function closeModal() {
-  document.getElementById('modal').style.display = 'none';
+  const modal = document.getElementById('modal');
+  if (modal.style.display === 'none' || !modal.style.display) return;
+  modal.style.display = 'none';
+  // Drop a deep link's open= so a reload does not open the modal again
+  if (new URLSearchParams(location.hash.slice(1)).has('open')) updateHash();
 }
 
 function copyCode() {
@@ -218,6 +222,8 @@ function updateHash() {
 
 // Reads current URL hash and applies filter/search state.
 // Called on initial page load and on hashchange (e.g. browser back/forward).
+// open=<command name> also opens that command's modal: the guides link straight to one tile
+// with #search=<name>&open=<name>, so closing the modal leaves that tile in a short list.
 function applyHashState() {
   const params = location.hash
     ? new URLSearchParams(location.hash.slice(1))
@@ -233,6 +239,9 @@ function applyHashState() {
     .querySelectorAll('.filter-btn')
     .forEach((b) => b.classList.toggle('active', b.dataset.filter === activeFilter));
   render();
+
+  const open = allItems.find((i) => i.name === params.get('open'));
+  if (open) openModal(open);
 }
 
 // history.replaceState (used by updateHash) does NOT fire hashchange,

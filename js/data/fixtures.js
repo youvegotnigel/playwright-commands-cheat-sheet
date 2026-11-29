@@ -121,5 +121,52 @@ export default defineConfig({
   ],
 });`,
     },
+
+    {
+      name: 'mergeTests()',
+      level: 'advanced',
+      desc: 'Combines several test objects, each built with test.extend(), into one test that has all their fixtures. Keeps fixtures in small files, one per concern.',
+      tip: 'Merge everything in one fixtures/index.ts and import test and expect only from there. API-only specs can import a leaner test without UI fixtures, so no browser page is created for them.',
+      docs: 'https://playwright.dev/docs/test-fixtures#combine-custom-fixtures-from-multiple-modules',
+      code: `// fixtures/index.ts: the one import every spec uses
+import { mergeTests } from '@playwright/test';
+import { test as authTest } from './auth.fixtures';
+import { test as pagesTest } from './pages.fixtures';
+import { test as dataTest } from './data.fixtures';
+
+export const test = mergeTests(authTest, pagesTest, dataTest);
+export { expect } from '@playwright/test';
+
+// any.spec.ts
+import { test, expect } from '../fixtures';
+
+test('sees a new patient', async ({ dashboardPage, createPatient }) => {
+  const patient = await createPatient();
+  await expect(dashboardPage.welcome).toBeVisible();
+  expect(patient.id).toBeTruthy();
+});`,
+    },
+
+    {
+      name: 'Fixture options (title, box, timeout)',
+      level: 'advanced',
+      desc: 'The options tuple of a fixture also controls how it shows in reports and how long it may run: title renames its step, box hides it, timeout gives it its own budget.',
+      tip: 'Box the plumbing (guards, loggers) so reports show test steps only, title the slow fixtures so a trace reads like a story, and give slow worker seeding its own timeout instead of raising every test timeout.',
+      docs: 'https://playwright.dev/docs/test-fixtures',
+      code: `export const test = base.extend<{ consoleGuard: void }, { seededWard: Ward }>({
+  // Hidden from the report: an error points at the test, not the plumbing
+  consoleGuard: [async ({ page }, use) => {
+    const errors: string[] = [];
+    page.on('console', (msg) => msg.type() === 'error' && errors.push(msg.text()));
+    await use();
+    expect(errors).toEqual([]);
+  }, { auto: true, box: true }],
+
+  // A readable step name and a minute of its own for slow, shared seeding
+  seededWard: [async ({ apiContext }, use) => {
+    await use(await seedWard(apiContext));
+  }, { scope: 'worker', timeout: 60_000, title: 'seed a ward of three patients' }],
+});`,
+    },
   ],
 };

@@ -361,6 +361,63 @@ test.describe('URL deep-linking', () => {
   });
 });
 
+/* ── OPEN A TILE FROM A LINK ───────────────────────────────────── */
+// The guides link straight to one command: #search=<name>&open=<name> opens its modal over a
+// short list that holds its tile
+test.describe('URL deep-linking: open a tile', () => {
+  const link = (name) => {
+    const n = encodeURIComponent(name);
+    return `/#search=${n}&open=${n}`;
+  };
+
+  test('open=<name> opens that command, over the search results', async ({ page }) => {
+    await page.goto(link('clock.setFixedTime()'));
+    await expect(page.locator('#modal')).toBeVisible();
+    await expect(page.locator('#m-title')).toHaveText('clock.setFixedTime()');
+    await expect(page.locator('#search-input')).toHaveValue('clock.setFixedTime()');
+    await expect(page.locator('.tile', { hasText: 'clock.setFixedTime()' })).toHaveCount(1);
+  });
+
+  test('names with spaces and symbols open the right command', async ({ page }) => {
+    for (const name of ['AxeBuilder - WCAG tags & rules', "on('response')", 'mergeTests()']) {
+      await page.goto(link(name));
+      await expect(page.locator('#m-title'), name).toHaveText(name);
+      await page.keyboard.press('Escape');
+    }
+  });
+
+  test('open works alone, and only an exact name opens anything', async ({ page }) => {
+    await page.goto(`/#open=${encodeURIComponent('test.use()')}`);
+    await expect(page.locator('#m-title')).toHaveText('test.use()');
+
+    for (const hash of ['#open=test.use', '#open=TEST.USE()', '#open=no-such-command']) {
+      await page.goto('/');
+      await page.goto(`/${hash}`);
+      await expect(page.locator('#grid .tile').first()).toBeVisible();
+      await expect(page.locator('#modal'), hash).toBeHidden();
+    }
+  });
+
+  test('closing the modal drops open= and keeps the search', async ({ page }) => {
+    await page.goto(link('toBeOK()'));
+    await expect(page.locator('#modal')).toBeVisible();
+    await page.locator('#btn-close-icon').click();
+    await expect(page.locator('#modal')).toBeHidden();
+    await expect(page).not.toHaveURL(/open=/);
+    await expect(page).toHaveURL(/search=tobeok/i);
+    await page.reload();
+    await expect(page.locator('#grid .tile').first()).toBeVisible();
+    await expect(page.locator('#modal')).toBeHidden();
+  });
+
+  test('a later hash change can open another command', async ({ page }) => {
+    await page.goto(link('beforeAll()'));
+    await expect(page.locator('#m-title')).toHaveText('beforeAll()');
+    await page.evaluate(() => (location.hash = '#open=afterAll()'));
+    await expect(page.locator('#m-title')).toHaveText('afterAll()');
+  });
+});
+
 /* ── KEYBOARD SHORTCUTS ────────────────────────────────────────── */
 test.describe('Keyboard shortcuts', () => {
   test('search shortcut hint badge is visible in the search bar', async ({ page }) => {

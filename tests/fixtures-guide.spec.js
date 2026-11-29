@@ -278,7 +278,7 @@ test.describe('Fixtures mind map: lifecycle ribbon', () => {
     const steps = await flow(page);
     await expect(page.locator('.fx-title')).toHaveText(steps.map((s) => plain(s.title)));
     await expect(page.locator('.fx-text')).toHaveText(steps.map((s) => plain(s.text)));
-    await expect(page.locator('.fx-step').nth(1).locator('code.inl')).toHaveText('beforeAll');
+    await expect(page.locator('.fx-step').nth(1).locator('.inl')).toHaveText('beforeAll');
   });
 
   test('hooks wrap the fixtures in the order the runner uses', async ({ page }) => {
@@ -480,16 +480,202 @@ test.describe('Fixtures mind map: links to the dashboard', () => {
     expect(empty).toEqual([]);
   });
 
-  test('only the built-in fixture names link back', async ({ page }) => {
+  test('search links come only from the built-in fixture names; every other link opens a tile', async ({
+    page,
+  }) => {
     await page.goto(PATH);
-    const scoped = await page
-      .locator('.guide td a.inl')
-      .evaluateAll((els) => [...new Set(els.map((el) => el.closest('section').id))]);
-    expect(scoped).toEqual(['builtins']);
-    const cells = await page
-      .locator('.guide td a.inl')
-      .evaluateAll((els) => [...new Set(els.map((el) => el.closest('td').cellIndex))]);
-    expect(cells).toEqual([0]);
+    const links = await page.locator('.guide section a.inl').evaluateAll((els) =>
+      els.map((el) => ({
+        section: el.closest('section').id,
+        cell: el.closest('td')?.cellIndex ?? null,
+        tile: el.getAttribute('href').includes('&open='),
+      }))
+    );
+    const search = links.filter((l) => !l.tile);
+    expect(search.length).toBeGreaterThanOrEqual(4);
+    for (const l of search) expect(l).toEqual({ section: 'builtins', cell: 0, tile: false });
+    expect(links.filter((l) => l.tile).length).toBeGreaterThanOrEqual(15);
+  });
+});
+
+/* ── TILE LINKS ────────────────────────────────────────────────── */
+// TILES maps patterns in the examples to dashboard tiles: each code example lists its tiles in
+// an "On the dashboard" strip, and matching chips (cells, taglines, leads, ribbon) link to the
+// tile. A tile link opens that command's modal on the dashboard.
+const tiles = (page) => page.evaluate(() => window.fixtureTiles);
+const tileHref = (name) =>
+  `index.html#search=${encodeURIComponent(name)}&open=${encodeURIComponent(name)}`;
+const stripOf = (page, id, row) =>
+  page
+    .locator(`#${id} tbody tr`)
+    .nth(row)
+    .locator('.tile-strip a.tile-link')
+    .evaluateAll((els) => els.map((el) => el.textContent));
+
+test.describe('Fixtures mind map: tile links', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto(PATH);
+  });
+
+  test('every tile in the table is a real dashboard command, listed once', async ({ page }) => {
+    const names = (await tiles(page)).map(([, , name]) => name);
+    expect(names.length).toBeGreaterThanOrEqual(40);
+    expect(new Set(names).size).toBe(names.length);
+    const commands = await page.evaluate(async () => {
+      const { categories } = await import('/js/data/index.js');
+      return categories.flatMap((c) => c.items.map((i) => i.name));
+    });
+    for (const name of names) expect(commands, name).toContain(name);
+  });
+
+  test('every entry links from the page at least once: no dead patterns', async ({ page }) => {
+    const hrefs = new Set(
+      await page
+        .locator('.guide a.tile-link, .guide a.inl, #flow a.inl')
+        .evaluateAll((els) => els.map((el) => el.getAttribute('href')))
+    );
+    const unused = (await tiles(page))
+      .map(([, , name]) => name)
+      .filter((name) => !hrefs.has(tileHref(name)));
+    expect(unused).toEqual([]);
+  });
+
+  test('every strip matches the table, in table order', async ({ page }) => {
+    const [table, secs] = await Promise.all([tiles(page), sections(page)]);
+    const expected = secs.flatMap((s) =>
+      s.text
+        ? []
+        : s.rows.map((r) =>
+            table.filter(([src, flags]) => new RegExp(src, flags).test(r[2])).map((t) => t[2])
+          )
+    );
+    const drawn = await page
+      .locator('.guide .block')
+      .evaluateAll((blocks) =>
+        blocks.map((b) =>
+          [...b.parentElement.querySelectorAll('.tile-strip a.tile-link')].map((a) => a.textContent)
+        )
+      );
+    expect(drawn).toEqual(expected);
+    // Nearly every example names at least one tile
+    expect(drawn.filter((names) => names.length).length).toBeGreaterThanOrEqual(drawn.length - 6);
+  });
+
+  test('strips name the right tiles for the key examples', async ({ page }) => {
+    expect(await stripOf(page, 'extend', 1)).toEqual(['test.extend()', 'goto()']);
+    expect(await stripOf(page, 'compose', 0)).toEqual(['mergeTests()']);
+    expect(await stripOf(page, 'overrides', 1)).toEqual([
+      'test.extend()',
+      'Override a built-in fixture',
+      'test.use()',
+      'clock.setFixedTime()',
+      'Clock + timezoneId',
+      'goto()',
+    ]);
+    const auth = await stripOf(page, 'recipes', 0);
+    for (const name of [
+      'Worker-scoped fixture',
+      'Option fixtures',
+      'Override a built-in fixture',
+      'Fixture options (title, box, timeout)',
+      'storageState auth',
+    ])
+      expect(auth).toContain(name);
+    expect(await stripOf(page, 'recipes', 3)).toContain('AxeBuilder - WCAG tags & rules');
+    expect(await stripOf(page, 'pitfalls', 9)).toEqual(['waitForTimeout()', 'expect.poll()']);
+  });
+
+  test('every example that defines fixtures links to test.extend()', async ({ page }) => {
+    const missing = [];
+    for (const s of await sections(page)) {
+      if (s.text) continue;
+      for (const [i, r] of s.rows.entries()) {
+        if (!/\b(?:test|base)\.extend\b/.test(r[2])) continue;
+        if (!(await stripOf(page, s.id, i)).includes('test.extend()')) missing.push(`${s.id}:${i}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+
+  test('chips for hooks, scopes and options link to their tiles', async ({ page }) => {
+    const chip = (sel, text) =>
+      page.locator(sel).locator('a.inl', { hasText: text }).first().getAttribute('href');
+    expect(await chip('#flow', 'beforeAll')).toBe(tileHref('beforeAll()'));
+    expect(await chip('#flow', 'afterEach')).toBe(tileHref('afterEach()'));
+    expect(await chip('#scopes', "{ scope: 'worker' }")).toBe(tileHref('Worker-scoped fixture'));
+    expect(await chip('#options', '{ option: true }')).toBe(tileHref('Option fixtures'));
+    expect(await chip('#report', 'box: true')).toBe(
+      tileHref('Fixture options (title, box, timeout)')
+    );
+    expect(await chip('#basics', 'mergeTests()')).toBe(tileHref('mergeTests()'));
+    // use() is a fixture argument, not test.use(): it never links
+    await expect(page.locator('.guide a.inl', { hasText: /^(await )?use\(/ })).toHaveCount(0);
+  });
+
+  test('every tile link opens its command on the dashboard', async ({ page }) => {
+    const hrefs = [
+      ...new Set(
+        await page
+          .locator('a.tile-link, a.inl[href*="&open="]')
+          .evaluateAll((els) => els.map((el) => el.getAttribute('href')))
+      ),
+    ];
+    await page.goto('/');
+    const wrong = await page.evaluate(async (hs) => {
+      const misses = [];
+      for (const h of hs) {
+        const hash = h.slice(h.indexOf('#'));
+        const changed = new Promise((r) =>
+          window.addEventListener('hashchange', r, { once: true })
+        );
+        location.hash = hash;
+        await changed;
+        const name = new URLSearchParams(hash.slice(1)).get('open');
+        const shown = document.getElementById('modal').style.display === 'flex';
+        const title = document.getElementById('m-title').textContent;
+        if (!shown || title !== name || !document.querySelectorAll('#grid .tile').length)
+          misses.push(hash);
+        document.getElementById('modal').style.display = 'none';
+      }
+      return misses;
+    }, hrefs);
+    expect(hrefs.length).toBeGreaterThanOrEqual(40);
+    expect(wrong).toEqual([]);
+  });
+
+  test('clicking a strip link lands on the open tile', async ({ page }) => {
+    await page
+      .locator('#overrides tbody tr')
+      .nth(1)
+      .locator('a.tile-link', { hasText: 'clock.setFixedTime()' })
+      .click();
+    await expect(page).toHaveURL(/\/(index\.html)?#search=.*&open=/);
+    await expect(page.locator('#m-title')).toHaveText('clock.setFixedTime()');
+    await expect(page.locator('#grid .tile')).toHaveCount(1);
+  });
+
+  test('strip links meet AA contrast and stay inside their cell', async ({ page }) => {
+    const fills = await page
+      .locator('a.tile-link')
+      .evaluateAll((els) => [...new Set(els.map((el) => el.classList[1]))]);
+    for (const cls of fills)
+      expect(await contrastOf(page, `a.tile-link.${cls}`), cls).toBeGreaterThanOrEqual(4.5);
+    await expect(page.locator('.tile-strip > span').first()).toHaveCSS(
+      'color',
+      'rgb(148, 163, 184)'
+    );
+    expect(await contrastOf(page, '.tile-strip > span')).toBeGreaterThanOrEqual(4.5);
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const spilling = await page.locator('a.tile-link').evaluateAll(
+        (links) =>
+          links.filter((a) => {
+            const td = a.closest('td').getBoundingClientRect();
+            return a.getBoundingClientRect().right > td.right + 0.5;
+          }).length
+      );
+      expect(spilling, `${width}px`).toBe(0);
+    }
   });
 });
 
