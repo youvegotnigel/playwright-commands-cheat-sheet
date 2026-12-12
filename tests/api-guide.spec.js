@@ -248,7 +248,7 @@ const SECTION_IDS = [
   'summary',
   'tips',
 ];
-const ROW_COUNTS = [10, 4, 6, 7, 2, 3, 3, 4, 2, 1, 3, 1, 1, 3, 16, 10, 7];
+const ROW_COUNTS = [10, 4, 6, 7, 2, 3, 3, 4, 2, 1, 3, 1, 1, 4, 16, 10, 7];
 const TEXT_SECTIONS = ['features', 'hooks', 'summary', 'tips'];
 const CODE_ROWS = SECTION_IDS.reduce(
   (n, id, i) => n + (TEXT_SECTIONS.includes(id) ? 0 : ROW_COUNTS[i]),

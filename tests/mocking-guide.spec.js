@@ -96,7 +96,7 @@ const SECTION_IDS = [
   'pitfalls',
   'summary',
 ];
-const ROW_COUNTS = [7, 6, 6, 7, 6, 5, 5, 7, 5];
+const ROW_COUNTS = [8, 6, 6, 7, 6, 5, 5, 7, 5];
 const CODE_ROWS = ROW_COUNTS.reduce((a, b) => a + b, 0) - 5; // the summary is prose
 const sections = (page) => page.evaluate(() => window.mockingSections);
 

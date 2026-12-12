@@ -190,6 +190,14 @@ test('worker and test info shape the data', async ({ staffEmail, uniqueName }) =
 });`,
       ],
       [
+        '`testInfo.locks` (v1.66+)',
+        'Lists the locks declared for this test, including ones inherited from an enclosing describe. It only reflects what was declared, not whether the lock is currently held.',
+        `test('exclusive ward database reset', { lock: 'ward-db' }, async ({ page }, testInfo) => {
+  console.log(testInfo.locks); // ['ward-db']
+  await page.goto('/admin/reset-ward-db');
+});`,
+      ],
+      [
         '`test.info()` in a helper',
         "A helper has no `testInfo` parameter, so it asks for the running test's.",
         `// src/support/link-issue.ts
@@ -731,6 +739,18 @@ context: async ({ context, featureFlags }, use) => {
   }, featureFlags);
   await use(context);
 },`,
+      ],
+      [
+        '`locateOnlyVisible` (v1.66+)',
+        'A plain built-in option, like locale above, not a fixture to wrap. A CSS or text locator, plus first(), last() and nth(), then matches visible elements only. Role-based locators are unaffected, they already read the accessibility tree.',
+        `// No override needed, this is a built-in option, same as locale and timezoneId above
+test.use({ locateOnlyVisible: true });
+
+test('a hidden duplicate row never wins first()', async ({ page }) => {
+  await page.goto('/patients');
+  // A hidden duplicate of the old top row stays in the DOM while the list re-sorts
+  await expect(page.locator('.patient-row').first()).toHaveText('Ada Lovelace');
+});`,
       ],
     ],
     lead: 'An override receives the original fixture as its argument, so `context: async ({ context }, use) => {}` wraps the real one. Built-in options such as `locale` or `baseURL` need no override at all: set them with `test.use()` or in the config.',

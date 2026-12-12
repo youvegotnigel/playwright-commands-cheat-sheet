@@ -212,6 +212,13 @@ const newTab = await tabPromise;`,
         `await page.waitForFunction(() => window.appReady === true);`,
       ],
       [
+        '`locator.waitForFunction(fn)`',
+        'The same wait, but scoped to one element, so it survives that element being re-rendered. Since v1.66 a predicate that returns a promise is awaited before its value is checked.',
+        `const menu = page.getByRole('button', { name: 'Menu' });
+await menu.click();
+await menu.waitForFunction((el) => el.getAttribute('aria-expanded') === 'true');`,
+      ],
+      [
         '`expect.poll(fn)`',
         'Retrying any async value, such as an API or DB check',
         `await expect

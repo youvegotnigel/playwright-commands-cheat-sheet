@@ -347,6 +347,8 @@ export default defineConfig<{ apiRole: Role }>({   // typed custom fixture optio
   fullyParallel: true,
   forbidOnly: !!process.env.CI,          // a committed test.only fails CI
   retries: process.env.CI ? 2 : 0,
+  // Since v1.66, retries can instead be a list of rules by error:
+  // retries: [{ count: 1 }, { count: 3, condition: /ECONNRESET|socket hang up/ }],
   reporter: [['html', { open: 'never' }], ['allure-playwright']],
   use: {
     baseURL: process.env.API_BASE_URL,   // built-in fixtures (request, baseURL) read this
@@ -403,7 +405,7 @@ test('partner health', async ({ partnerApi }) => {
     id: 'auth',
     title: 'Authentication',
     tagline: 'Log in once per worker, not once per test',
-    note: 'Token APIs: the `authToken` worker fixture logs in once per role and the test-scoped `api` fixture builds a fresh, authenticated context with a correlation ID for every test. Cookie or session APIs: a setup project saves `storageState` and the `sessionApi` fixture loads it.',
+    note: 'Token APIs: the `authToken` worker fixture logs in once per role and the test-scoped `api` fixture builds a fresh, authenticated context with a correlation ID for every test. Cookie or session APIs: a setup project saves `storageState` and the `sessionApi` fixture loads it. Since v1.66, addCookies() with a url and no explicit path defaults to the RFC 6265 path, without its final slash, so a login endpoint under /api gets a cookie scoped to /api rather than /api/.',
     cols: ['File', 'What it does', 'Code'],
     rows: [
       [
@@ -955,7 +957,9 @@ test('patch a real response to force a UI state', async ({ page }) => {
   });
 });
 
-// playwright.config.ts, v1.62+: run all retries at the end in one worker
+// playwright.config.ts: when retried tests run.
+// v1.62+ 'isolated' runs all retries at the end in one worker.
+// v1.66+ 'deferred' queues them behind fresh tests, but lets them run in parallel.
 export default defineConfig({ retryStrategy: 'isolated' });`,
       ],
       [
@@ -985,6 +989,16 @@ npx playwright show-trace path/to/trace.zip`,
 - uses: actions/upload-artifact@v4
   if: \${{ !cancelled() }}
   with: { name: playwright-report, path: playwright-report/ }`,
+      ],
+      [
+        'JUnit report with file paths (v1.66+)',
+        'Adds a file attribute to every test case, so a CI dashboard can link straight back to the spec in a monorepo.',
+        `// playwright.config.ts
+export default defineConfig({
+  reporter: [
+    ['junit', { outputFile: 'results.xml', addFileAttribute: true, fileRoot: '.' }],
+  ],
+});`,
       ],
     ],
   },

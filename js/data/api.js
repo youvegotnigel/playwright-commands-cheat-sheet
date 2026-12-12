@@ -147,7 +147,7 @@ if (t.domainLookupEnd !== -1) {
       name: 'request.addCookies() / cookies()',
       level: 'intermediate',
       desc: 'Manages the cookie jar of an API request context: addCookies() seeds cookies, cookies() reads them, and clearCookies() removes them. Mirrors the BrowserContext cookie methods. Added in Playwright v1.64.',
-      tip: 'Seed a session cookie once and every following request.* call sends it, with no hand-built Cookie header. clearCookies() takes the same name, domain and path filters as context.clearCookies(). Since v1.65 cookies(url) matches by RFC 6265: host-only cookies are not returned for subdomains, and a Path=/api cookie does not match /apiv2.',
+      tip: 'Seed a session cookie once and every following request.* call sends it, with no hand-built Cookie header. clearCookies() takes the same name, domain and path filters as context.clearCookies(). Since v1.65 cookies(url) matches by RFC 6265: host-only cookies are not returned for subdomains, and a Path=/api cookie does not match /apiv2. Since v1.66 addCookies() with a url and no explicit path defaults to the RFC 6265 path, without its final slash, so https://example.com/api/login now gets /api instead of /api/.',
       docs: 'https://playwright.dev/docs/api/class-apirequestcontext#api-request-context-add-cookies',
       code: `await request.addCookies([
   { name: 'session-id', value: '42', url: 'https://example.com' },

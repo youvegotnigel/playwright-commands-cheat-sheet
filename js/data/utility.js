@@ -940,5 +940,26 @@ const { metrics } = await client.send('Performance.getMetrics', undefined, {
   signal: AbortSignal.timeout(5000),
 });`,
     },
+
+    {
+      name: 'chromium.connectOverCDP()',
+      level: 'advanced',
+      desc: 'Attaches Playwright to an existing Chromium-based browser over the Chrome DevTools Protocol, reusing its open contexts and pages instead of launching a new browser. Since v1.66 the endpoint URL can also be extension://<channel>/<profile> or remote-debugging://<channel>, instead of a CDP websocket or http URL.',
+      tip: "This is lower fidelity than browserType.connect() to a Playwright server, prefer that for advanced functionality. extension:// opens the Playwright browser extension's connect page in that profile and a person picks the tabs to share there, so it needs someone present and is not for CI. remote-debugging://msedge attaches to a channel that already has remote debugging enabled, with no picker.",
+      docs: 'https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp',
+      code: `// Classic CDP endpoint
+const browser = await chromium.connectOverCDP('http://localhost:9222');
+
+// v1.66+: attach to a profile through the Playwright Extension.
+// A person selects the tabs to share on the extension's connect page.
+const extBrowser = await chromium.connectOverCDP('extension://chrome', {
+  timeout: 120_000,
+});
+const context = extBrowser.contexts()[0];
+console.log(context.pages().map((page) => page.url()));
+
+// v1.66+: a channel with remote debugging already enabled, no picker
+const edgeBrowser = await chromium.connectOverCDP('remote-debugging://msedge');`,
+    },
   ],
 };

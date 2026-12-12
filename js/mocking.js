@@ -21,6 +21,21 @@ await page.getByRole('button', { name: 'Book appointment' }).click();
 await expect(page.getByRole('status')).toHaveText('Appointment confirmed');`,
       ],
       [
+        'A local backend via a project `webServer` (v1.66+)',
+        'You want the realism of a real backend, but a local one per project instead of a shared staging environment. Only the selected project starts its server, so a CI job that targets staging never launches one.',
+        `// playwright.config.ts
+export default defineConfig({
+  projects: [
+    {
+      name: 'local',
+      webServer: { command: 'npm run start:api', url: 'http://localhost:3333' },
+      use: { baseURL: 'http://localhost:3333' },
+    },
+    { name: 'staging', use: { baseURL: 'https://staging.clinic.test' } },
+  ],
+});`,
+      ],
+      [
         'Seed through the API with `request.post()`',
         'The data has to exist, but the screen under test should be real. Create the data fast through the API, then drive the page.',
         `const res = await request.post('/api/patients', {

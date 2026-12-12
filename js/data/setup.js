@@ -396,11 +396,11 @@ test.describe.fixme('Legacy export', () => {
       name: 'test() locks',
       level: 'advanced',
       desc: 'Declares one or more named locks via the { lock } option. Tests sharing a lock name never run at the same time, even across files, worker processes, and projects, while every other test keeps running in parallel. Added in Playwright v1.63.',
-      tip: 'Use for tests that touch a shared resource that cannot handle concurrent access, such as a shared test account or a rate-limited external service. Prefer this over test.describe.configure({ mode: "serial" }), which only serializes within one file. Since v1.64 test.describe.configure({ lock }) applies a lock to every test in a file or group.',
+      tip: 'Use for tests that touch a shared resource that cannot handle concurrent access, such as a shared test account or a rate-limited external service. Prefer this over test.describe.configure({ mode: "serial" }), which only serializes within one file. Since v1.64 test.describe.configure({ lock }) applies a lock to every test in a file or group. Since v1.66 testInfo.locks lists the locks declared for the test, including inherited ones, useful for debugging. It only reflects what was declared, not whether a lock is currently held.',
       docs: 'https://playwright.dev/docs/test-parallel#test-locks',
       code: `// settings.spec.ts
-test('update user settings', { lock: 'user-settings' }, async ({ page }) => {
-  // ...
+test('update user settings', { lock: 'user-settings' }, async ({ page }, testInfo) => {
+  console.log(testInfo.locks); // v1.66+: ['user-settings']
 });
 
 // profile.spec.ts
