@@ -223,6 +223,23 @@ await newTab.waitForLoadState('domcontentloaded');`,
     },
 
     {
+      name: 'context.newPage() (background)',
+      level: 'intermediate',
+      desc: 'Opens a new page in an existing context. The background option opens it without selecting it or bringing it to the front, so the currently focused tab stays focused. Added in Playwright v1.66.',
+      tip: 'Use this to warm up a second tab ahead of time, for example pre-loading a report while the user keeps working in the first tab, without the new tab taking focus away from it.',
+      docs: 'https://playwright.dev/docs/api/class-browsercontext#browser-context-new-page',
+      code: `const dashboard = await context.newPage();
+await dashboard.goto('/dashboard');
+
+// Pre-load a second tab in the background (v1.66+), dashboard stays focused
+const report = await context.newPage({ background: true });
+await report.goto('/reports/export');
+
+// Bring it to front only once it is needed
+await report.bringToFront();`,
+    },
+
+    {
       name: 'Popup via Page Object',
       level: 'intermediate',
       desc: 'Hide the popup timing logic inside a page object method that returns the new page object, so the test stays clean and reads like plain English.',

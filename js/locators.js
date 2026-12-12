@@ -156,6 +156,17 @@ await expect(active).toHaveCount(4);`,
         `await page.getByText('Print summary').visible().click();`,
       ],
       [
+        '`use.locateOnlyVisible` (v1.66+)',
+        'You want every locator, plus first()/last()/nth(), to skip hidden matches everywhere, instead of adding visible() to each one.',
+        `// playwright.config.ts
+export default defineConfig({
+  use: { locateOnlyVisible: true },
+});
+
+// An explicit visible filter still wins over the config default
+await expect(page.locator('.tooltip').filter({ visible: false })).toHaveCount(1);`,
+      ],
+      [
         '`within()` (v1.64+)',
         'You already have two locators and want one inside the other, read in natural order.',
         `const form = page.getByRole('form', { name: 'New patient' });

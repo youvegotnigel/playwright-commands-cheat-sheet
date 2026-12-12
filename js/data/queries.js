@@ -24,7 +24,7 @@ await page.locator('//button[text()="Submit"]').click();`,
       name: 'getByRole()',
       level: 'beginner',
       desc: 'Finds an element by its ARIA role (button, heading, textbox, etc.) and optional accessible name. The most recommended selector.',
-      tip: "The #1 recommended way to select elements. It mirrors how assistive technologies see the page and is resilient to style changes. Playwright v1.60 added a description option to also match an element's accessible description (aria-describedby text), useful when several elements share the same name. Since v1.65 text the browser does not render, such as unslotted text or text directly inside a closed <details>, is no longer part of the name.",
+      tip: "The #1 recommended way to select elements. It mirrors how assistive technologies see the page and is resilient to style changes. Playwright v1.60 added a description option to also match an element's accessible description (aria-describedby text), useful when several elements share the same name. Since v1.65 text the browser does not render, such as unslotted text or text directly inside a closed <details>, is no longer part of the name. Since v1.66 an option or optgroup's accessible name comes from its label attribute when present, instead of its text content.",
       docs: 'https://playwright.dev/docs/api/class-page#page-get-by-role',
       code: `await page.getByRole('button', { name: 'Submit' }).click();
 await page.getByRole('textbox', { name: 'Email' }).fill('test@mail.com');
@@ -53,7 +53,7 @@ await page.getByText('Submit', { exact: true }).click();`,
       name: 'getByLabel()',
       level: 'beginner',
       desc: 'Finds a form input by the text of its associated label element. Highly recommended for form fields.',
-      tip: 'The most reliable way to find inputs. If your form has proper labels, this almost always beats using CSS selectors.',
+      tip: 'The most reliable way to find inputs. If your form has proper labels, this almost always beats using CSS selectors. Since v1.66 an associated label also resolves to a form-associated custom element (a web component using attachInternals()), not only to native inputs.',
       docs: 'https://playwright.dev/docs/api/class-page#page-get-by-label',
       code: `await page.getByLabel('Email').fill('test@mail.com');
 await page.getByLabel('Password').fill('secret');
@@ -104,7 +104,7 @@ await expect(page.getByTitle('Settings')).toBeVisible();`,
       name: 'page.getByRef()',
       level: 'advanced',
       desc: "Locates an element by its aria ref, such as e2, taken from page.ariaSnapshot({ mode: 'ai' }). The ref resolves against the latest snapshot taken in the element's frame. Added in Playwright v1.64.",
-      tip: 'Built for agent and tooling workflows that read an AI snapshot and then act on it. Refs change between snapshots, so take a fresh snapshot before using one. In hand-written tests prefer getByRole(), which survives DOM changes.',
+      tip: 'Built for agent and tooling workflows that read an AI snapshot and then act on it. Refs change between snapshots, so take a fresh snapshot before using one. In hand-written tests prefer getByRole(), which survives DOM changes. Since v1.66 the ai snapshot shortens link URLs relative to the document baseURI where possible and adds a /baseURI line on iframe nodes, so resolve a printed link against that URI rather than treating it as absolute.',
       docs: 'https://playwright.dev/docs/api/class-page#page-get-by-ref',
       code: `// The 'ai' snapshot mode tags every element with a ref
 const snapshot = await page.ariaSnapshot({ mode: 'ai' });
@@ -128,7 +128,7 @@ await page.getByRef('e2').click();`,
       name: 'nth()',
       level: 'intermediate',
       desc: 'Picks the element at a specific index from a list of matches. Index starts at 0.',
-      tip: 'Use sparingly index-based selectors are brittle when list order changes. Prefer filter() with text or attribute checks when possible.',
+      tip: 'Use sparingly index-based selectors are brittle when list order changes. Prefer filter() with text or attribute checks when possible. Since v1.66, with use.locateOnlyVisible: true, nth() picks among the visible matches instead of all of them, unless an explicit visible filter is already present.',
       docs: 'https://playwright.dev/docs/api/class-locator#locator-nth',
       code: `// Third item (index 2)
 await page.locator('li').nth(2).click();
@@ -187,7 +187,7 @@ await expect(thirdColumn).toHaveText(['Apple', 'Banana', 'Cherry']);`,
       name: 'first() / last()',
       level: 'beginner',
       desc: 'Returns the first or last element from a set of matches. Cleaner aliases for .nth(0) and .nth(-1).',
-      tip: 'Prefer first() and last() over nth(0) for readability. Still index-based, so be aware of order changes in dynamic lists.',
+      tip: 'Prefer first() and last() over nth(0) for readability. Still index-based, so be aware of order changes in dynamic lists. Since v1.66, with use.locateOnlyVisible: true, first() and last() select among visible elements only, unless an explicit visible filter already applies.',
       docs: 'https://playwright.dev/docs/api/class-locator#locator-first',
       code: `// First matching element
 await page.locator('li').first().click();
@@ -295,7 +295,7 @@ const links = await page.locator('nav').getByRole('link').allTextContents();`,
       name: 'locator.waitForFunction()',
       level: 'intermediate',
       desc: 'Waits until a function, called with the matching element as its first argument, returns a truthy value. The locator is re-resolved on every retry, so it survives the element being re-rendered. Added in Playwright v1.62.',
-      tip: 'Reach for this only when no web-first assertion or waitFor() state fits, such as a third-party widget finishing its own render or an attribute the app sets late. Assertions give far better failure messages, so prefer them where they exist. Options are timeout and signal only.',
+      tip: 'Reach for this only when no web-first assertion or waitFor() state fits, such as a third-party widget finishing its own render or an attribute the app sets late. Assertions give far better failure messages, so prefer them where they exist. Options are timeout and signal only. Since v1.66 a predicate that returns a promise is awaited before its value is checked, so a predicate that resolves to false keeps waiting instead of succeeding immediately, and a rejected promise fails the call.',
       docs: 'https://playwright.dev/docs/api/class-locator#locator-wait-for-function',
       code: `// Wait for the element's own text to reach a value
 await page.getByTestId('status').waitForFunction(

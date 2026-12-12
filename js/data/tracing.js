@@ -109,6 +109,23 @@ await context.tracing.stopChunk({ path: 'checkout-trace.zip' });`,
     },
 
     {
+      name: 'page.screencast.start() / stop()',
+      level: 'advanced',
+      desc: 'Starts and stops a manual video recording (or live frame capture via onFrame) for a page, separate from the automatic recording the config use.video option controls. Added in Playwright v1.59. Since v1.66, a path ending in .mp4 records AV1 video in Chromium using its built-in encoder, with no external FFmpeg process.',
+      tip: 'Use .webm for VP9 recording in any browser. MP4 recording is Chromium only, and the quality option does not apply to it. showActions(), showChapter() and showOverlay() annotate the recording while it runs, handy for narrated bug reports.',
+      docs: 'https://playwright.dev/docs/api/class-screencast#screencast-start',
+      code: `// v1.66+: MP4 in Chromium, encoded by the browser itself
+await page.screencast.start({ path: 'video.mp4' });
+await page.goto('https://example.com');
+await page.screencast.stop();
+
+// Any browser: VP9 in a .webm file, with a size cap
+await page.screencast.start({ path: 'video.webm', size: { width: 1280, height: 800 } });
+await page.getByRole('button', { name: 'Checkout' }).click();
+await page.screencast.stop();`,
+    },
+
+    {
       name: 'show-trace',
       level: 'intermediate',
       desc: 'Opens the Playwright Trace Viewer for a specific trace.zip file. Lets you replay a test run step by step.',

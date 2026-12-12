@@ -102,7 +102,7 @@ const SECTION_IDS = [
   'tips',
   'summary',
 ];
-const ROW_COUNTS = [9, 9, 2, 15, 4, 5, 7, 4];
+const ROW_COUNTS = [9, 9, 2, 16, 4, 5, 7, 4];
 
 test.describe('Waiting guide: sections', () => {
   test.beforeEach(async ({ page }) => {
@@ -336,7 +336,7 @@ test.describe('Waiting guide: copy buttons', () => {
 
   test('there is one copy button per code row', async ({ page }) => {
     await page.goto('/waiting.html');
-    await expect(page.locator('.guide-copy')).toHaveCount(51);
+    await expect(page.locator('.guide-copy')).toHaveCount(52);
   });
 
   test('copies the exact source text', async ({ page }) => {

@@ -613,6 +613,142 @@ test.describe('Playwright 1.65 entries', () => {
   }
 });
 
+test.describe('Playwright 1.66 entries', () => {
+  const itemIn = (page, cat, name) =>
+    page.evaluate(
+      ([c, n]) => categories.find((x) => x.cat === c)?.items.find((i) => i.name === n) ?? null,
+      [cat, name]
+    );
+
+  const added = [
+    ['Config', 'retryStrategy', 'intermediate'],
+    ['Config', 'locateOnlyVisible', 'intermediate'],
+    ['Config', 'projects (webServer)', 'advanced'],
+    ['Config', 'reporter (junit addFileAttribute, fileRoot)', 'advanced'],
+    ['Tracing & Debugging', 'page.screencast.start() / stop()', 'advanced'],
+    ['Utility', 'chromium.connectOverCDP()', 'advanced'],
+    ['Patterns', 'context.newPage() (background)', 'intermediate'],
+  ];
+
+  for (const [cat, name, level] of added) {
+    test(`"${name}" exists in ${cat} at level ${level} and is tagged v1.66`, async ({ page }) => {
+      const entry = await itemIn(page, cat, name);
+      expect(entry).not.toBeNull();
+      expect(entry.level).toBe(level);
+      expect(`${entry.desc} ${entry.tip}`).toContain('v1.66');
+    });
+  }
+
+  test('retries shows the v1.66 rule list, keyed by count and condition', async ({ page }) => {
+    const { code, tip } = await itemIn(page, 'Config', 'retries');
+    expect(code).toContain(
+      '{ count: 3, condition: /Target crashed|worker process exited unexpectedly/ }'
+    );
+    // The rule-list form only shipped on TestConfig/TestProject, not describe.configure
+    expect(tip).toContain(
+      'test.describe.configure({ retries }) is still typed as a plain number in 1.66.0'
+    );
+  });
+
+  test('retryStrategy adds the v1.66 deferred value alongside the older ones', async ({ page }) => {
+    const { code, desc } = await itemIn(page, 'Config', 'retryStrategy');
+    expect(code).toContain("retryStrategy: 'deferred'");
+    expect(desc).toContain('v1.62');
+    expect(desc).toContain('v1.66');
+  });
+
+  test('locateOnlyVisible shows the config option and the visible-only count', async ({ page }) => {
+    const { code } = await itemIn(page, 'Config', 'locateOnlyVisible');
+    expect(code).toContain('locateOnlyVisible: true');
+    expect(code).toContain('toHaveCount(2)');
+  });
+
+  test('projects (webServer) shows a per-project server that production never starts', async ({
+    page,
+  }) => {
+    const { code } = await itemIn(page, 'Config', 'projects (webServer)');
+    expect(code).toContain("name: 'local'");
+    expect(code).toContain("name: 'production'");
+    // Only the 'local' project declares its own webServer
+    expect(code.match(/webServer:/g)).toHaveLength(1);
+  });
+
+  test('the junit addFileAttribute entry pairs it with fileRoot', async ({ page }) => {
+    const { code } = await itemIn(page, 'Config', 'reporter (junit addFileAttribute, fileRoot)');
+    expect(code).toContain('addFileAttribute: true');
+    expect(code).toContain("fileRoot: '.'");
+  });
+
+  test('page.screencast.start() / stop() shows the v1.66 mp4 path and the older webm form', async ({
+    page,
+  }) => {
+    const { code, desc } = await itemIn(
+      page,
+      'Tracing & Debugging',
+      'page.screencast.start() / stop()'
+    );
+    expect(code).toContain("path: 'video.mp4'");
+    expect(code).toContain("path: 'video.webm'");
+    expect(desc).toContain('v1.59');
+  });
+
+  test('chromium.connectOverCDP() shows the v1.66 extension and remote-debugging URL forms', async ({
+    page,
+  }) => {
+    const { code, tip } = await itemIn(page, 'Utility', 'chromium.connectOverCDP()');
+    expect(code).toContain("connectOverCDP('extension://chrome'");
+    expect(code).toContain("connectOverCDP('remote-debugging://msedge')");
+    expect(tip).toContain('not for CI');
+  });
+
+  test('context.newPage() (background) keeps the active tab focused', async ({ page }) => {
+    const { code } = await itemIn(page, 'Patterns', 'context.newPage() (background)');
+    expect(code).toContain('context.newPage({ background: true })');
+  });
+
+  test('locator.waitForFunction() tip notes the v1.66 awaited predicate', async ({ page }) => {
+    const { tip } = await itemIn(page, 'Query', 'locator.waitForFunction()');
+    expect(tip).toMatch(/Since v1\.66 a predicate that returns a promise is awaited/);
+  });
+
+  test('getByRole() and getByLabel() note their v1.66 accessible-name changes', async ({
+    page,
+  }) => {
+    const role = await itemIn(page, 'Query', 'getByRole()');
+    const label = await itemIn(page, 'Query', 'getByLabel()');
+    expect(role.tip).toContain('Since v1.66 an option or optgroup');
+    expect(label.tip).toContain(
+      'Since v1.66 an associated label also resolves to a form-associated custom element'
+    );
+  });
+
+  test('page.getByRef() tip notes the v1.66 relative link and baseURI change', async ({ page }) => {
+    const { tip } = await itemIn(page, 'Query', 'page.getByRef()');
+    expect(tip).toContain('Since v1.66 the ai snapshot shortens link URLs');
+  });
+
+  test('aria snapshot entries note the v1.66 [required] flag', async ({ page }) => {
+    const matcher = await itemIn(page, 'Accessibility', 'toMatchAriaSnapshot()');
+    const live = await itemIn(page, 'Accessibility', 'locator.ariaSnapshot()');
+    expect(matcher.code).toContain('[required]');
+    expect(matcher.tip).toContain('Since v1.66');
+    expect(live.tip).toContain('Since v1.66');
+  });
+
+  test('request.addCookies() / cookies() notes the v1.66 RFC 6265 default path', async ({
+    page,
+  }) => {
+    const { tip } = await itemIn(page, 'API', 'request.addCookies() / cookies()');
+    expect(tip).toContain('/api instead of /api/');
+  });
+
+  test('test() locks shows testInfo.locks for introspection', async ({ page }) => {
+    const { code, tip } = await itemIn(page, 'Setup', 'test() locks');
+    expect(code).toContain('testInfo.locks');
+    expect(tip).toContain('Since v1.66 testInfo.locks lists the locks declared for the test');
+  });
+});
+
 test.describe('Component Testing uses the stories model', () => {
   // The @playwright/experimental-ct-* packages are removed. Only the migration
   // entry may still show them, as its "before" half.
@@ -1070,7 +1206,7 @@ test.describe('Coverage gap entries', () => {
       'extraHTTPHeaders',
       'intermediate',
       'class-testoptions#test-options-extra-http-headers',
-      'use (browser options)',
+      'locateOnlyVisible',
       null,
     ],
     [

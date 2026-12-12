@@ -8,7 +8,7 @@ export default {
       name: 'toMatchAriaSnapshot()',
       level: 'intermediate',
       desc: 'Asserts the ARIA structure of an element matches a YAML snapshot. Captures roles, names, and states in a human-readable format.',
-      tip: 'Run with --update-snapshots to generate the baseline. Commit the snapshot files. Great for catching unintended ARIA regressions. Added in v1.50. Since v1.65 text the browser does not render (unslotted text, text directly inside a closed <details>) is left out of names and snapshots, so update baselines that captured it.',
+      tip: 'Run with --update-snapshots to generate the baseline. Commit the snapshot files. Great for catching unintended ARIA regressions. Added in v1.50. Since v1.65 text the browser does not render (unslotted text, text directly inside a closed <details>) is left out of names and snapshots, so update baselines that captured it. Since v1.66 a required native attribute or aria-required="true" renders as [required], and an option or optgroup takes its name from the label attribute when present, so regenerate baselines that have either.',
       docs: 'https://playwright.dev/docs/aria-snapshots',
       code: `// Generate snapshot on first run: npx playwright test --update-snapshots
 await expect(page.locator('nav')).toMatchAriaSnapshot(\`
@@ -16,6 +16,11 @@ await expect(page.locator('nav')).toMatchAriaSnapshot(\`
     - link "Home"
     - link "Products"
     - link "Contact"
+\`);
+
+// v1.66: a native required attribute or aria-required="true" renders as [required]
+await expect(page.getByLabel('Email')).toMatchAriaSnapshot(\`
+  - textbox "Email" [required]
 \`);`,
     },
 
@@ -69,7 +74,7 @@ await expect(page.locator('.alert')).toHaveRole('alert');`,
       name: 'locator.ariaSnapshot()',
       level: 'advanced',
       desc: 'Returns the ARIA structure of an element as a YAML string. Use to inspect the accessibility tree during test development.',
-      tip: 'Call this when authoring a toMatchAriaSnapshot() test to copy the output as your baseline. Shows what screen readers see. Since v1.65 it leaves out text the browser does not render, such as text directly inside a closed <details>.',
+      tip: 'Call this when authoring a toMatchAriaSnapshot() test to copy the output as your baseline. Shows what screen readers see. Since v1.65 it leaves out text the browser does not render, such as text directly inside a closed <details>. Since v1.66 it adds [required] for a required field, per the same rules as toMatchAriaSnapshot().',
       docs: 'https://playwright.dev/docs/aria-snapshots#generating-snapshots',
       code: `// Print the ARIA tree of the navigation to the console
 const snapshot = await page.locator('nav').ariaSnapshot();

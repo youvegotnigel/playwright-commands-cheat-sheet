@@ -103,7 +103,7 @@ const SECTION_IDS = [
   'team',
   'summary',
 ];
-const ROW_COUNTS = [8, 8, 9, 6, 6, 4, 7, 5, 4];
+const ROW_COUNTS = [8, 8, 10, 6, 6, 4, 7, 5, 4];
 const sections = (page) => page.evaluate(() => window.locatorSections);
 
 test.describe('Locator guide: sections', () => {
@@ -238,7 +238,7 @@ test.describe('Locator guide: copy buttons', () => {
 
   test('there is one copy button per code row', async ({ page }) => {
     await page.goto('/locators.html');
-    await expect(page.locator('.guide-copy')).toHaveCount(53);
+    await expect(page.locator('.guide-copy')).toHaveCount(54);
   });
 
   test('copies the exact source text, backslashes included', async ({ page }) => {

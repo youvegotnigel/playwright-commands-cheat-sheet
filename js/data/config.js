@@ -72,12 +72,34 @@ await page.getByRole('button', { name: 'Export' }).click({ timeout: 20_000 });`,
     {
       name: 'retries',
       level: 'intermediate',
-      desc: 'Sets how many times a failing test is retried before being marked as failed. Helps handle rare, intermittent flakiness.',
-      tip: 'Use 1-2 retries in CI only. Zero retries locally makes failures visible immediately. Never use retries to hide genuinely broken tests.',
-      docs: 'https://playwright.dev/docs/test-retries',
+      desc: 'Sets how many times a failing test is retried before being marked as failed. Helps handle rare, intermittent flakiness. Since v1.66 retries also accepts a list of rules, each with a count and an optional condition regular expression, so the number of retries can depend on the error.',
+      tip: 'Use 1-2 retries in CI only. Zero retries locally makes failures visible immediately. Never use retries to hide genuinely broken tests. With a rule list, Playwright takes the largest count among the rules that match the latest failed attempt. This list form is on the config and project only, test.describe.configure({ retries }) is still typed as a plain number in 1.66.0.',
+      docs: 'https://playwright.dev/docs/test-retries#conditional-retries',
       code: `// playwright.config.ts
 export default defineConfig({
   retries: process.env.CI ? 2 : 0,
+});
+
+// Since v1.66: retry harder for crashes than for ordinary failures
+export default defineConfig({
+  retries: [
+    { count: 1 },
+    { count: 3, condition: /Target crashed|worker process exited unexpectedly/ },
+  ],
+});`,
+    },
+
+    {
+      name: 'retryStrategy',
+      level: 'intermediate',
+      desc: "Controls when failed tests are retried: 'immediate' (the default) interleaves retries with the rest of the run, 'isolated' (v1.62+) runs them all at the end, one by one in a single worker. Since v1.66 'deferred' queues retries after the tests that have not run yet, but still runs them in parallel.",
+      tip: "Use 'isolated' when a retry must not interfere with the rest of the suite, at the cost of total run time. Use 'deferred' to get that same ordering without losing parallelism, retries just wait their turn behind fresh tests, up to the configured workers limit.",
+      docs: 'https://playwright.dev/docs/test-retries#retry-strategy',
+      code: `// playwright.config.ts
+export default defineConfig({
+  retries: 2,
+  // 'immediate' (default) | 'isolated' (v1.62+) | 'deferred' (v1.66+)
+  retryStrategy: 'deferred',
 });`,
     },
 
@@ -128,6 +150,24 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
 });`,
+    },
+
+    {
+      name: 'locateOnlyVisible',
+      level: 'intermediate',
+      desc: 'Makes locators match only visible elements, and makes locator.first(), locator.last() and locator.nth() pick among visible elements instead of all matches. Defaults to false. Added in Playwright v1.66.',
+      tip: 'An explicit visibility filter always wins, for example filter({ visible: false }).first() still finds the first hidden element. It does not change getByRole() accessibility rules or selector-based queries like page.$(). Also available per context as browser.newContext({ locateOnlyVisible: true }) and on launchPersistentContext().',
+      docs: 'https://playwright.dev/docs/api/class-testoptions#test-options-locate-only-visible',
+      code: `// playwright.config.ts
+export default defineConfig({
+  use: {
+    locateOnlyVisible: true,
+  },
+});
+
+// page.setContent('<div hidden>One</div><div>Two</div><div>Three</div>');
+await expect(page.locator('div')).toHaveCount(2);
+await expect(page.locator('div').first()).toHaveText('Two');`,
     },
 
     {
@@ -195,6 +235,24 @@ export default defineConfig({
     ['failures'],
     ['html', { onlyFailures: true }],
     ['junit', { outputFile: 'results.xml', onlyFailures: true }],
+  ],
+});`,
+    },
+
+    {
+      name: 'reporter (junit addFileAttribute, fileRoot)',
+      level: 'advanced',
+      desc: 'The junit reporter can add a file attribute to every test case, holding the test file path relative to fileRoot. Both options default to off, with fileRoot defaulting to the config directory. Added in Playwright v1.66.',
+      tip: 'Set fileRoot to the repository root in a monorepo so the path in the report matches what your CI dashboard expects, rather than the path relative to playwright.config.ts.',
+      docs: 'https://playwright.dev/docs/test-reporters#junit-reporter',
+      code: `// playwright.config.ts
+export default defineConfig({
+  reporter: [
+    ['junit', {
+      outputFile: 'results.xml',
+      addFileAttribute: true, // v1.66+
+      fileRoot: '.', // path in the report is relative to the repo root
+    }],
   ],
 });`,
     },
@@ -354,6 +412,34 @@ export default defineConfig({
 // npx playwright test                    runs chromium only
 // npx playwright test --project=firefox  runs firefox
 // npx playwright test --project="*"      runs all three, e.g. on CI`,
+    },
+
+    {
+      name: 'projects (webServer)',
+      level: 'advanced',
+      desc: 'A project, or the top-level config, can start its own web server with the same options as the top-level webServer. A project server starts only when that project, or a project that depends on it, is selected, while a top-level server always starts for the whole run. Added in Playwright v1.66.',
+      tip: 'Project servers start after globalSetup and stop before globalTeardown, so they are not available inside either hook. They are added to any top-level servers, not inherited from or merged with them. fullProject.webServer exposes the resolved list as an array for reporters and globalSetup.',
+      docs: 'https://playwright.dev/docs/api/class-testproject#test-project-web-server',
+      code: `// playwright.config.ts
+export default defineConfig({
+  projects: [
+    {
+      name: 'local',
+      webServer: {
+        command: 'npm run start',
+        url: 'http://localhost:3000',
+        reuseExistingServer: !process.env.CI,
+      },
+      use: { baseURL: 'http://localhost:3000' },
+    },
+    {
+      name: 'production',
+      use: { baseURL: 'https://production.example' },
+    },
+  ],
+});
+
+// npx playwright test --project=production does not start the local server`,
     },
 
     {
